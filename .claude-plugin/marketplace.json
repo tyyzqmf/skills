@@ -36,6 +36,17 @@
       "keywords": ["youtube", "yt-dlp", "ffmpeg", "video", "audio", "download"],
       "license": "MIT",
       "homepage": "https://github.com/tyyzqmf/skills"
+    },
+    {
+      "name": "ui-craft",
+      "description": "Polish, review or build web product UI so it reads as designed rather than AI-generated: spacing, quiet surfaces, icons, charts, copy, Chinese typography and interaction motion, with a lint script for the code-visible tells.",
+      "source": "./skills/ui-craft",
+      "strict": false,
+      "skills": ["./"],
+      "category": "design",
+      "keywords": ["ui", "design", "polish", "review", "animation", "motion", "typography", "chinese", "tailwind", "shadcn"],
+      "license": "MIT",
+      "homepage": "https://github.com/tyyzqmf/skills"
     }
   ]
 }

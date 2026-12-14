@@ -1,0 +1,59 @@
+{
+  "skill_name": "ui-craft",
+  "evals": [
+    {
+      "id": 1,
+      "name": "review-ai-dashboard",
+      "prompt": "附件 ai-dashboard.html 是 AI 生成的销售后台首页，一股塑料味。先别改，帮我审一下哪里有问题，告诉我每处该怎么改。",
+      "expected_output": "A review only: the file is unchanged, and the reply is one table of findings (before, after, why) covering spacing, surfaces, emoji, copy, Chinese typography and numbers, with exact values.",
+      "files": ["evals/files/ai-dashboard.html"],
+      "expectations": [
+        "ai-dashboard.html is byte-for-byte unchanged and no new page was written in its place",
+        "The findings are one markdown table with a column for the current code or text, one for the exact replacement, and one for the reason",
+        "The review names the Chinese typography problems: body line-height 1.3 too tight for Chinese, negative letter-spacing on the Chinese heading, and a font stack with no Chinese family",
+        "The review flags the off-scale spacing (26px, 30px, 14px, 18px, 22px gaps) and the unequal card widths 412 / 456 / 414px",
+        "The review asks for tabular figures and consistent number formatting (thousands separators such as ¥86,420.50, consistent decimals in the amount column)",
+        "The review replaces the saturated status badges (solid green, yellow, red) with soft tinted badges and asks for one accent instead of many purples",
+        "The review flags the emoji, the exclamation marks and the filler copy (AI 驱动, 一站式, 全面掌控, 继续加油, 爆火) and gives rewritten labels",
+        "The reply is written in Chinese"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "fix-menu-and-modal-motion",
+      "prompt": "附件 CommandMenu.tsx 里的下拉菜单、删除确认弹窗和 ⌘K 命令面板，动效感觉很别扭，又慢又突兀。帮我改顺一点，改好的文件放到输出目录。",
+      "expected_output": "A rewritten CommandMenu.tsx whose motion follows the rules: strong ease-out, short durations, menu from its trigger, modal from the centre, no animation on the keyboard-opened palette, press feedback, hover gated, reduced motion handled.",
+      "files": ["evals/files/CommandMenu.tsx"],
+      "expectations": [
+        "The output CommandMenu.tsx has no `transition: all` and no `ease-in` (ease-in-out for on-screen movement is fine)",
+        "The dropdown no longer starts from scale(0); it starts from a scale of 0.9 or more combined with opacity 0",
+        "The dropdown's transform-origin is at its trigger (top right, or a library variable), not center",
+        "The modal enters from the centre (a small scale and fade) instead of sliding 100vh, in 500ms or less",
+        "The ⌘K command palette, opened from the keyboard, opens and closes with no animation (or an instant change)",
+        "Dropdown and button durations are 300ms or less",
+        "Buttons get press feedback (scale between 0.95 and 0.98 on :active), and the hover scale is removed or gated behind (hover: hover) and (pointer: fine)",
+        "prefers-reduced-motion is handled",
+        "Running scripts/ui_lint.py on the output reports no FAIL"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "build-chinese-order-page",
+      "prompt": "用 Tailwind（CDN 就行）写一个中文的订单管理页，单个 HTML 文件，方便我直接打开预览。顶部 4 个指标：今日订单 1,284、销售额 ¥86,420.50、退款率 1.8%、平均发货时长 6.4 小时。下面是订单表格（订单号、客户、金额、状态、下单时间），带状态筛选和搜索框，放 6 行示例数据。",
+      "expected_output": "One HTML file with the four KPIs exactly as given, a filterable table, Chinese-ready typography, quiet neutral surfaces with one accent, soft status badges, tabular numbers, no emoji or filler copy, checked by rendering it.",
+      "files": [],
+      "expectations": [
+        "One .html file exists in the outputs and opens without errors",
+        "The four KPI values appear exactly as given: 1,284, ¥86,420.50, 1.8%, 6.4 小时",
+        "The font stack puts a Latin font first and includes a Chinese family (PingFang SC, Microsoft YaHei, Noto Sans SC or similar)",
+        "Body or table text line-height is 1.5 or more and no negative letter-spacing is applied to Chinese text",
+        "KPI numbers and the amount column use tabular-nums",
+        "Status badges use soft tinted backgrounds with darker text, and status is shown as words such as 已完成 / 进行中",
+        "No emoji, no exclamation marks, no gradient page background, and no filler copy appear in the page",
+        "The page background and cards are neutral greys and white (or the dark equivalents), with a single accent colour",
+        "Running scripts/ui_lint.py on the output reports no FAIL",
+        "The agent rendered the page to a screenshot and looked at it before reporting"
+      ]
+    }
+  ]
+}
