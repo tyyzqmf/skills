@@ -97,6 +97,10 @@ class InterfaceText(unittest.TestCase):
             with self.subTest(src=src):
                 self.assertTrue({"emoji", "exclaim"} <= set(rules(src + "\n", ".tsx")))
         self.assertIn("exclaim", rules("<p>You have {n} new messages!</p>\n", ".tsx"))
+        for src in ("<p>Are you sure? Deleting is permanent! 🗑️</p>", "<p>Saved; reload now! 🎉</p>",
+                    "<p>Total {fmt(n, { cur })}! 🎉</p>", '<p>{t("hi", { n })} 🎉</p>'):
+            with self.subTest(src=src):
+                self.assertIn("emoji", rules(src + "\n", ".tsx"))
         self.assertEqual(rules("const x = useState<number>(0);\nif (a > b && c < d) go();\n", ".tsx"), {})
 
     def test_vue_svelte_astro(self):
@@ -107,11 +111,14 @@ class InterfaceText(unittest.TestCase):
         self.assertTrue({"exclaim", "caps-heading", "transition-all", "duration"} <= set(rules(svelte, ".svelte")))
         astro = "---\n// 🚀 rocket comment\nconst t = 1;\n---\n<p>订单</p>\n"
         self.assertNotIn("emoji", rules(astro, ".astro"))
+        self.assertNotIn("tabular-nums", rules('---\nconst price = "$10";\n---\n<p>价格</p>\n', ".astro"))
 
     def test_multiline_text_reports_its_own_line(self):
         src = "<button>\n  🚀 Launch\n</button>"
         self.assertEqual([x.line for x in findings(src) if x.rule == "emoji"], [2])
         self.assertEqual(rules("<button>\n  🚀 Launch <!-- ui-lint-ignore -->\n</button>"), {})
+        attr = '<input\n  class="a"\n  placeholder="🚀 Search"\n>'
+        self.assertEqual([x.line for x in findings(attr) if x.rule == "emoji"], [3])
 
     def test_ignore_marker(self):
         self.assertNotIn("emoji", rules('const reactions = ["👍", "🎉"]; // ui-lint-ignore\n', ".ts"))
@@ -127,6 +134,9 @@ class InterfaceText(unittest.TestCase):
         self.assertIn("transition-all", rules(".a { background: url(//cdn.x/a.png); transition: all 1s; }", ".scss"))
         self.assertIn("emoji", rules('const t = "a//b 🚀";\n', ".ts"))
         self.assertIn("transition-all", rules('const h = { Accept: "*/*" };\nconst c = "transition-all";\n', ".ts"))
+        self.assertEqual(rules("const A = () => <p>Don't go</p>; // transition: all\n", ".tsx"), {})
+        self.assertEqual(rules("const re = /[\"']/g; // ease-in note\n", ".ts"), {})
+        self.assertEqual(rules("const A = () => <p>Press ` to open</p>;\nconst b = 1;\n/* transition: all */\n", ".tsx"), {})
 
 
 class Rules(unittest.TestCase):
@@ -153,10 +163,13 @@ class Rules(unittest.TestCase):
         self.assertIn("duration", rules("animate(el, { x: 10 }, { duration: 0.6 })\n", ".ts"))
         self.assertNotIn("duration", rules('const steps = [{ name: "Build", duration: 5 }];\n', ".ts"))
         self.assertNotIn("duration", rules('toast.success("Saved", {\n  duration: 4000 })\n', ".ts"))
+        framer = "<motion.div\n  animate={{ x: 1 }}\n  transition={{\n    type: 'tween',\n    ease: 'easeOut',\n    duration: 0.6,\n  }}\n/>\n"
+        self.assertIn("duration", rules(framer, ".tsx"))
 
     def test_exclaim(self):
         self.assertIn("exclaim", rules("<button>保存成功！</button>"))
         self.assertIn("exclaim", rules("<p>Welcome back!</p>"))
+        self.assertIn("exclaim", rules("<button>Sign-up!</button>"))
         for cls in ("font-bold! p-4", "in-data-[slot=dialog-content]:rounded-lg!", "md:p-4!"):
             with self.subTest(cls=cls):
                 self.assertNotIn("exclaim", rules(f'<div className="{cls}">保存</div>\n', ".tsx"))
@@ -204,7 +217,7 @@ class Rules(unittest.TestCase):
 
     def test_cjk_space(self):
         self.assertIn("cjk-space", rules("<p>共3个项目</p>"))
-        self.assertNotIn("cjk-space", rules("<p>共 3 个项目，12月14日，1.2万，K线，T恤，B站</p>"))
+        self.assertNotIn("cjk-space", rules("<p>共 3 个项目，12月14日，1.2万，K线，T恤，B站，查看K线图</p>"))
 
     def test_tabular_nums(self):
         self.assertIn("tabular-nums", rules("<p>¥86,420.50</p>"))

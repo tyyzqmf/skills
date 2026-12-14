@@ -85,6 +85,19 @@ LEVEL = {r: "FAIL" for r in ("emoji", "transition-all", "ease-in", "scale-0")}
 
 
 # ------------------------------------------------------------------ comments
+def _closes_on_line(src: str, i: int) -> bool:
+    """Whether the quote at `i` has a closing partner before the end of its line."""
+    j = i + 1
+    while j < len(src) and src[j] != "\n":
+        if src[j] == "\\":
+            j += 2
+            continue
+        if src[j] == src[i]:
+            return True
+        j += 1
+    return False
+
+
 def strip_comments(src: str, ext: str) -> str:
     """The source with comments replaced by spaces, keeping line numbers. Quoted strings are left alone,
     so `"*/*"`, `"a // b"` and `url(//cdn…)` survive."""
@@ -118,7 +131,9 @@ def strip_comments(src: str, ext: str) -> str:
             j = src.find("\n", i)
             j = n if j < 0 else j
         else:
-            if c in "\"'`" and not (html and c == "'"):  # an apostrophe in HTML text is not a string
+            if c in "\"'" and not (html and c == "'") and _closes_on_line(src, i):
+                quote = c  # an apostrophe or quote with no partner on its line is just text
+            elif c == "`" and re.search(r"(?:[=(,:\[{?+]|\breturn)\s*$", src[max(0, i - 40):i]):
                 quote = c
             i += 1
             continue
@@ -157,9 +172,12 @@ class _HTMLText(HTMLParser):
                 self._script_line = self.getpos()[0]
         if re.fullmatch(r"h[1-6]", tag):
             self._heading = [self.getpos()[0], ""]
+        tag_text = self.get_starttag_text() or ""
         for k, v in attrs:
             if k in self.ATTRS and v:
-                self.out.append(Text(self.getpos()[0], v, True))
+                at = tag_text.find(v)
+                line = self.getpos()[0] + (tag_text.count("\n", 0, at) if at >= 0 else 0)
+                self.out.append(Text(line, v, True))
 
     def handle_endtag(self, tag):
         if tag in ("script", "style"):
@@ -188,8 +206,10 @@ EXPR = re.compile(r"\{[^{}]*\}")
 
 def _jsx_text(raw: str) -> str | None:
     """JSX text with `{expressions}` removed, or None when the span is code (generics, comparisons)."""
-    text = EXPR.sub("x", raw)  # a stand-in word, so "{name}!" still ends a word
-    if not text.strip() or re.search(r"[=;{}]|&&|\|\||\?\s|=>", text):
+    text, prev = raw, None
+    while prev != text:  # innermost first, so {fmt(n, { cur })} goes too
+        prev, text = text, EXPR.sub("x", text)  # a stand-in word, so "{name}!" still ends a word
+    if not text.strip() or re.search(r"[={}]|&&|\|\|", text):
         return None
     return text
 
@@ -209,6 +229,9 @@ def interface_text(path: Path, code: str) -> tuple[list[Text], list[Text]]:
     ext = path.suffix.lower()
     texts: list[Text] = []
     headings: list[Text] = []
+    if ext == ".astro" and (fm := re.match(r"---\n.*?\n---", code, re.S)):
+        texts += code_text(fm.group())
+        code = re.sub(r"[^\n]", " ", fm.group()) + code[fm.end():]
     if ext in HTML_EXTS:
         p = _HTMLText()
         p.feed(code)
@@ -230,7 +253,7 @@ def _exclaims(text: str) -> bool:
     if "！" in text:
         return True
     for tok in text.split():
-        if re.fullmatch(r"\S*[-:\[]\S*!", tok):  # a Tailwind important class such as rounded-lg! or md:p-4!
+        if re.fullmatch(r"[^\sA-Z]*[-:\[][^\sA-Z]*!", tok):  # a Tailwind important class such as rounded-lg! or md:p-4!
             continue
         if re.search(r"[A-Za-z一-鿿)]!+$", tok):
             return True
@@ -291,7 +314,8 @@ def lint_file(path: Path, has_cjk: bool | None = None) -> list[Finding]:
         if m := FILLER.search(t.text):
             add("filler", t.line, m.group())
         for m in CJK_LATIN.finditer(t.text):
-            if not FIXED_WORDS.fullmatch(m.group()):
+            pair = m.group() if CJK.match(m.group()[1]) else t.text[m.start() + 1:m.end() + 1]
+            if not FIXED_WORDS.fullmatch(pair):
                 add("cjk-space", t.line, m.group())
                 break
     for h in headings:
@@ -323,7 +347,7 @@ def lint_file(path: Path, has_cjk: bool | None = None) -> list[Finding]:
             add("gradient", i)
         if "infinite" not in line:  # spinners and marquees run long on purpose
             limit = 500 if MODAL_WORDS.search(selector + line) else 300
-            window = "\n".join(lines[max(0, i - 3):i])
+            window = "\n".join(lines[max(0, i - 6):i])
             if long := [ms for ms in _durations(line, window) if ms > limit]:
                 add("duration", i, f"{max(long):g}ms")
         if has_cjk and re.search(r"letter-spacing\s*:\s*-|\btracking-(?:tight|tighter)\b|tracking-\[-", line):
