@@ -31,7 +31,7 @@ The order matters more than the numbers: each level is larger than the one insid
 Every element sits in a box, and most spacing bugs are a box that is not what you think:
 
 - **A text box is `line-height × lines` tall, not `font-size`.** A 14px label with `line-height: 1.5` is a 21px box; spacing measured from the glyphs instead of the box ends up uneven.
-- **An icon box includes its padding.** A 16px icon in a 32px button has 8px on each side; pick the box size (24, 32, 36, 40) and centre the icon in it. Touch targets are at least 44×44 even when the icon is 20.
+- **An icon box includes its padding.** A 16px icon in a 32px button has 8px on each side; pick the box size (24, 32, 36, 40) and centre the icon in it. Hit targets are at least 24×24 (WCAG 2.5.8); on touch-first screens make them 44×44, growing a 32px desktop icon button with padding or a pseudo-element at phone widths.
 - **Cards grow with content.** Padding plus gap, `min-height` instead of `height`, and an explicit choice for long text: wrap, clamp to N lines (`line-clamp-2`), or truncate with a tooltip. Decide per field; a name truncates, a description clamps, an error message wraps.
 - `flex-shrink: 0` on avatars and icons, or they squash into ovals when the text beside them is long.
 
@@ -39,7 +39,7 @@ Every element sits in a box, and most spacing bugs are a box that is not what yo
 
 ### Neutral surfaces
 
-Use a grey scale with no hue (Tailwind's `neutral`, not `slate` or `zinc`, which lean blue) unless the project's neutrals say otherwise.
+Use a grey scale with no hue (Tailwind's `neutral`; `slate` and `gray` lean blue, `zinc` slightly cool, `stone` warm) unless the project's neutrals say otherwise.
 
 | Layer | Light | Dark | Use |
 |---|---|---|---|
@@ -47,11 +47,15 @@ Use a grey scale with no hue (Tailwind's `neutral`, not `slate` or `zinc`, which
 | Surface | `#FFFFFF` | `#171717` | cards, panels |
 | Raised | `#F0F0F0` | `#262626` | hovered or selected rows, inputs, tooltips, secondary buttons |
 | Hairline | `rgba(0,0,0,.08)` | `rgba(255,255,255,.08)` | only where two equal surfaces touch |
-| Text | `#171717` / `#525252` / `#a3a3a3` | `#fafafa` / `#a3a3a3` / `#737373` | primary, secondary, tertiary |
+| Text | `#171717` / `#525252` / `#6b6b6b` | `#fafafa` / `#a3a3a3` / `#8f8f8f` | primary, secondary, tertiary |
 
 The lightness step between canvas and surface is what separates them. In light mode a white card on a `#F7F7F7` canvas needs no border; in dark mode the surface is lighter than the canvas.
 
 Secondary text is for supporting information. When a muted label is brighter than the number it describes, the hierarchy is upside down.
+
+Quiet is not faint. Every text colour above keeps at least 4.5:1 contrast on every surface in its column, including 12px captions and axis labels; check it again when you change a value. Only disabled controls go lower.
+
+Controls are the exception to "no borders": inputs, checkboxes, radios and switches need a boundary with at least 3:1 contrast against their surroundings (WCAG 1.4.11), for example `border: 1px solid #8f8f8f` in light mode, and a visible `:focus-visible` ring. The removals below are about decorative card edges, never focus styles.
 
 ### What to remove
 
@@ -82,14 +86,15 @@ Status is never colour alone: the badge also carries the word (已完成, 进行
 
 ### Radius
 
-Radius scales with the element. Nested corners are concentric: outer radius ≈ inner radius + the padding between them, or the inner corner looks pinched.
+Radius scales with the element. When two rounded shapes nest closely (a segmented control's thumb in its track, an image inset 4–8px in a card), make them concentric: outer radius ≈ inner radius + the gap, or the inner corner looks pinched. With ordinary card padding (16px and up) the table below wins.
 
 | Element | Radius | Avoid |
 |---|---|---|
-| Page frame, large panel | 12–16 | 24 and up on rectangles |
-| Card | 8–12 (shadcn `rounded-lg` / `rounded-xl`) | 20–40px "pill" cards |
+| Page frame, large panel | 12–16 | 20 and up on rectangles |
+| Card | 8–16 (shadcn's defaults: `rounded-lg` 10px, `rounded-xl` 14px) | 20–40px "pill" cards |
 | Button, input, menu item | 6–8 | the same radius as the card around it |
-| Badge, tag, chart bar | 4–6 | fully round bars |
+| Badge, tag | 4–6 | |
+| Chart bar | 2–4 | fully round bars |
 | Pill (`999px`) | small chips and segmented controls up to about 36px tall | large content blocks |
 
 With shadcn, set `--radius` once and derive from it instead of hard-coding.
@@ -110,7 +115,7 @@ Follow the project's chart library and its theme (shadcn charts, Recharts, EChar
 
 - **Highlight one series.** The accent goes to the series the chart is about; others are neutral greys or lighter tints of the accent. A legend of five saturated colours is a chart about nothing.
 - **Gridlines:** a few faint horizontal lines (`stroke-opacity` ≤ 0.1, or dashed), no vertical lines, no chart border. Axis labels in tertiary text colour, abbreviated (`周一`, `Mon`, `10:00`).
-- **Bars:** 4px radius at most, on the top corners or all four; never fully round. Leave a gap of roughly half a bar width between bars. To show a target or the remaining part, use a lighter tint or a 45° hatch pattern instead of another colour:
+- **Bars:** 2–4px radius, on the top corners or all four; never fully round. Leave a gap of roughly half a bar width between bars. To show a target or the remaining part, use a lighter tint or a 45° hatch pattern instead of another colour:
 
   ```svg
   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -118,7 +123,7 @@ Follow the project's chart library and its theme (shadcn charts, Recharts, EChar
   </pattern>
   ```
 
-- **Lines:** 1.5–2px. Use `monotone` interpolation (Recharts `type="monotone"`, D3 `curveMonotoneX`) for continuous data: it smooths without overshooting. Avoid `basis`, `cardinal`, `natural` and ECharts `smooth: true` on real data, since they draw peaks and dips that are not in the data. Keep straight segments for few points (under about six) or discrete events. Hide the point markers and show one on hover or on the last point.
+- **Lines:** 1.5–2px. Use `monotone` interpolation (Recharts `type="monotone"`, D3 `curveMonotoneX`) for continuous data: it smooths without overshooting the points. Avoid `cardinal` and `natural`, which draw peaks and dips that are not in the data, and `basis`, which misses the points and flattens real peaks. ECharts 5+ `smooth: true` stays within the extremes; add `smoothMonotone: 'x'` to keep it monotone. Keep straight segments for few points (under about six) or discrete events. Hide the point markers and show one on hover or on the last point.
 - **Area fill:** a vertical gradient from about 15% opacity at the line to 0 at the base.
 - **Tooltip:** raised surface, 8px radius, a soft shadow; inside, the date in small muted text, a colour dot, the label, and the value in semibold tabular figures. No emoji, no exclamation marks.
 - **Heatmaps:** one hue in 4–5 steps of opacity (for example 15%, 35%, 55%, 80%, 100% of the accent), empty cells in the raised neutral, 2–4px gaps, 4px radius. The legend shows real ranges (`0–500`, `500–1,000`), not "Low / High / 🔥".

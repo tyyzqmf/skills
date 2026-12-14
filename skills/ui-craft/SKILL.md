@@ -38,7 +38,8 @@ Run them in this order: structure first, decoration last. Fixing colour before s
 - One accent hue marks what the user should look at first: the primary action, the current selection, the series that matters. Count the accent spots on a screen; past about three, demote the rest to neutral.
 - Status colours are soft: a tinted background with darker text, never a saturated block competing with the accent.
 - Edges, when needed, are hairlines at about 8% opacity or a soft shadow. No box nested in a bordered box.
-- Radius scales with the element and nests concentrically; large cards stop at 16px unless the project's radius says otherwise.
+- Quiet is not faint: text keeps 4.5:1 contrast on its surface, and inputs and other controls keep a 3:1 boundary and a visible focus ring.
+- Radius scales with the element: cards stop at 16px and nothing rectangular reaches 20px, unless the project's radius says otherwise.
 
 ### 3. Icons and charts → `references/visual.md`
 
@@ -54,8 +55,8 @@ Run them in this order: structure first, decoration last. Fixing colour before s
 
 ### 5. Motion and interaction → `references/motion.md`
 
-- First ask whether it should animate at all: actions people repeat many times a day (keyboard shortcuts, command palette toggles) get none.
-- Enter and exit use ease-out with a strong custom curve, on-screen movement ease-in-out; `ease-in` makes UI feel late. UI animations stay under 300ms; modals, drawers and sheets may take up to 500ms.
+- First ask whether it should animate at all: actions people repeat many times a day (keyboard shortcuts, command palette toggles, arrow-key navigation) get none.
+- Enter and exit use ease-out with a strong custom curve, on-screen movement ease-in-out; `ease-in` makes UI feel late. UI animations take 300ms at most; modals, drawers, sheets and toasts may take up to 500ms.
 - Pressable elements scale to about 0.97 on `:active`; popovers grow from their trigger, modals from the centre; nothing enters from `scale(0)`.
 - Animate only `transform` and `opacity`, list the properties instead of `transition: all`, gate hover effects behind `@media (hover: hover) and (pointer: fine)`, and honour `prefers-reduced-motion`.
 
@@ -63,14 +64,15 @@ When the user describes a change vaguely ("太挤了", "点下去没感觉", "�
 
 ## Check the work
 
-1. **Lint.** Run `python3 <skill>/scripts/ui_lint.py <files or folders>`. It finds what code can show: emoji in UI text, `transition: all`, `ease-in`, `scale(0)`, exclamation marks, filler words, ALL-CAPS headings, oversized radius, decorative gradients, long durations, missing tabular figures, and Chinese-specific mistakes (negative tracking, no Chinese font in the stack, missing Chinese-Latin spaces). Fix every FAIL. Fix each WARN or keep it on purpose and say why. In Review mode, use its output as a starting list, not the whole review.
+1. **Lint.** Run `python3 <skill>/scripts/ui_lint.py <files or folders>` on the screens you touched, together with the shared stylesheet or theme file, so the Chinese-typography rules see both. It finds what code can show: emoji in UI text, `transition: all`, `ease-in`, `scale(0)`, exclamation marks, filler words, ALL-CAPS headings, oversized radius, decorative gradients, long durations, missing tabular figures, and Chinese-specific mistakes (negative tracking, no Chinese font in the stack, missing Chinese-Latin spaces). Fix every FAIL. Fix each WARN or keep it on purpose and say why. Vendored component code (shadcn's `components/ui`, a copied library) follows its upstream: report its findings instead of rewriting it, unless the user asks. In Review mode, use the lint output as a starting list, not the whole review.
 2. **Look at it.** Render the screen (Playwright, or the browser the environment provides) at a desktop width and a phone width, in both themes if the page has both, and look at the screenshots. Lint cannot see alignment, hierarchy or whether the accent leads the eye; you can.
 3. **Walk the checklist.** The work is done when every line holds:
    - every gap is on the 4px scale and sibling cards share widths and edges;
    - surfaces are neutral, the polarity is unchanged, and no more than about three accent spots compete;
+   - text contrast is at least 4.5:1, controls have a 3:1 boundary and a focus ring;
    - no emoji or exclamation marks in interface text, one icon set with one stroke width;
    - every changing or columned number uses tabular figures;
-   - Chinese text has a Chinese font in its stack, body line-height ≥ 1.6 and no negative tracking;
+   - Chinese text has a Chinese font in its stack, body line-height ≥ 1.6 (single-line table cells 1.5) and no negative tracking;
    - motion follows the frequency, easing and duration rules, with reduced-motion handled;
    - the lint shows no FAIL and every WARN is fixed or explained;
    - you looked at the screenshots.

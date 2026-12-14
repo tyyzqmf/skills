@@ -23,7 +23,7 @@ Delete or replace with the fact they stand in for.
 
 **Chinese:** 赋能、一站式、全链路、全方位、智能洞察、智能化、AI 驱动、数智化、无缝、极致、颠覆、革命性、重塑、引领、助力、打造、开启、尽在掌握、全面掌控、一键开启、元气满满、继续加油、超级、爆火。
 
-**English:** AI-powered, AI-driven, empower, all-in-one, holistic, synergy, seamless, supercharge, unlock, next-gen, cutting-edge, revolutionary, game-changing, effortless, comprehensive insights, business intelligence (as a label).
+**English:** AI-powered, AI-driven, empower, all-in-one, holistic, synergy, seamless, supercharge, unlock the power of, next-gen, cutting-edge, revolutionary, game-changing, effortless, comprehensive insights, business intelligence (as a label).
 
 **Before and after:**
 
@@ -40,8 +40,8 @@ Delete or replace with the fact they stand in for.
 
 - **Tabular figures** (`font-variant-numeric: tabular-nums`, Tailwind `tabular-nums`) on every number that changes (counters, timers, live values) or sits in a column, so digits line up and text beside them doesn't shift when the value updates.
 - **Format with `Intl.NumberFormat`** instead of string concatenation: thousands separators (`12,345` in `zh-CN` and `en`), currency (`¥86,420.50`), compact large numbers where precision doesn't matter (`1.2万`, `12K`).
-- **Consistent decimals per column and per kind:** percentages to one decimal (`1.8%`, `+12.4%`), money to two. A column mixing `880` and `1,722.5` looks broken.
-- **Signs and arrows** follow one style on the whole screen: `+12.4%` / `−3.1%` (or ▲ ▼), colour as a secondary signal, never the only one.
+- **Consistent decimals per column and per kind:** within a column or a row of KPIs, percentages to one decimal (`1.8%`, `+12.4%`) and money to two. A column mixing `880` and `1,722.5` looks broken.
+- **Signs and arrows** follow one style on the whole screen: `+12.4%` / `-3.1%` (`Intl.NumberFormat` with `signDisplay: "exceptZero"` gives exactly that), or ▲ ▼; colour is a secondary signal, never the only one, and follows good and bad for the business (a falling refund rate is good news).
 - **Currency symbol and unit** one step smaller or lighter than the number, so the eye reads the number first.
 - **Large KPI numbers** right next to their comparison: `86,420.50` and below it `较昨日 +6.2%`.
 - **Plurals in English** with `Intl.PluralRules` (`1 member`, `2 members`), not `1 members`.

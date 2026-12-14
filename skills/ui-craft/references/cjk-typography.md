@@ -19,15 +19,16 @@ Put the Latin face first and let Chinese fall through to a Chinese system font:
 
 ```css
 :root {
-  --font-sans: "Inter", "Geist", system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --font-sans: "Inter", "Geist", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    "Source Han Sans SC", system-ui, -apple-system, sans-serif;
 }
 ```
 
 - **Why Latin first:** every Chinese font contains Latin letters and digits, usually less refined than a dedicated Latin face. With the Chinese font first, the numbers and English words render in it. With the Latin font first, the browser uses it for what it covers and falls back per character for Chinese.
+- **Chinese families before `system-ui`.** `system-ui` follows the system language: on a Japanese Windows it is Yu Gothic UI, and on Linux often a Japanese CJK font, which then draws the Chinese text with Japanese glyph shapes. Put `<html lang="zh-CN">` on the page for the same reason.
 - Keep the project's Latin font if it has one; only make sure a Chinese family follows it. A stack with no Chinese family leaves the choice to the browser, which on some systems is a serif (Song) face.
 - **Don't ship a full Chinese web font.** A complete Chinese font is several megabytes. Use system fonts, or a service that splits the font by `unicode-range` (Google Fonts does this for Noto Sans SC), or subset the font to the characters you use.
-- **Weights:** PingFang SC has six weights, but Microsoft YaHei (the Windows fallback) has only Light, Regular and Bold, so `font-weight: 500` renders as Regular on Windows. Build hierarchy from 400 and 600/700, which survive everywhere.
+- **Weights:** PingFang SC has six weights, but Microsoft YaHei (the Windows fallback) has only Light, Regular and Bold, so `font-weight: 500` renders as Regular and 600 as Bold on Windows. Build hierarchy from 400 and one bold level.
 - **No italics.** Chinese fonts have no italic; the browser slants the glyphs, which looks broken. Emphasise with weight or colour.
 
 ## Sizes, leading, measure
@@ -47,7 +48,7 @@ Put the Latin face first and let Chinese fall through to a Chinese system font:
 ## Mixed Chinese and Latin text
 
 - **Space between Chinese and Latin letters or digits:** `共 3 个项目`, `使用 Lucide 图标`, `提升 38%`, `3 天前`. No space between a number and `%` or `°`.
-- CSS `text-autospace` adds this spacing automatically, and its initial value `normal` already turns it on in browsers that support it (Baseline 2025, so older browsers ignore it). Writing the space into the string still works everywhere, and supporting browsers do not double it, so keep writing it.
+- CSS `text-autospace: normal` adds this spacing automatically (Baseline 2025). Browsers currently ship `no-autospace` as the initial value, so it is off until you set it, for example on `:root`. Keep writing the space into the strings anyway: it works in every browser, and the property does not double an existing space.
 - **Punctuation:** full-width Chinese punctuation in Chinese text (`，。：；？！（）`), half-width inside code, numbers and English. Use `……` and `——`. Pick one quote style per product (`“”` or `「」`).
 - **No trailing full stop** on titles, labels, buttons, menu items and table headers. Full sentences in descriptions and messages end with `。`.
 - **Numbers stay in the Latin face** with tabular figures; the Chinese unit after them can be one size smaller and muted (`3,002` + `单`).

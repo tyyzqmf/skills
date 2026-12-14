@@ -8,12 +8,12 @@ Adapted from Emil Kowalski's design-engineering skills (MIT, see `../CREDITS.md`
 
 | How often the user sees it | Decision |
 |---|---|
-| Hundreds of times a day: keyboard shortcuts, command palette open and close, focus moves | No animation |
+| Hundreds of times a day: keyboard shortcuts, command palette open and close, arrow-key navigation | No animation |
 | Tens of times a day: hover, list navigation, tab switches | Remove or make it very short (≤ 150ms) |
 | Occasionally: modals, drawers, toasts, menus | Standard animation |
 | Rarely: onboarding, first success, empty-to-filled | Room for more character |
 
-Anything started from the keyboard gets no animation: it is repeated so often that any motion reads as lag.
+Keyboard shortcuts and arrow-key navigation get no animation: they are repeated so often that any motion reads as lag. A dialog opened with Enter animates the same as one opened by a click.
 
 ### 2. What is it for?
 
@@ -48,7 +48,7 @@ The built-in curves are weak. Define strong ones once:
 | Toast | about 400ms |
 | Page or view transition | 200–300ms |
 
-UI animation stays under 300ms; modals, drawers, sheets and toasts are the exceptions. Exits run a little faster than entrances (enter 250ms, exit 200ms): the user has already decided.
+UI animation takes 300ms at most; modals, drawers, sheets and toasts may take up to 500ms. Exits run a little faster than entrances (enter 250ms, exit 200ms): the user has already decided.
 
 ## Component rules
 
@@ -69,6 +69,7 @@ UI animation stays under 300ms; modals, drawers, sheets and toasts are the excep
     @starting-style { opacity: 0; transform: translateY(-4px) scale(0.98); }
   }
   ```
+  `@starting-style` covers the entrance. To animate the exit of an element that becomes `display: none`, add `display 180ms allow-discrete` to the transition (and `overlay … allow-discrete` for popovers and dialogs in the top layer).
 - **Stagger** a group entrance by 30–80ms per item, with slightly uneven gaps, and never block interaction while it plays.
 - **Springs** for things the user drags or can interrupt mid-motion; keep `bounce` at 0.1–0.3 and use none in dense data UI. Motion: `{ type: "spring", duration: 0.5, bounce: 0.2 }`.
 
@@ -76,7 +77,7 @@ UI animation stays under 300ms; modals, drawers, sheets and toasts are the excep
 
 AI-built apps usually swap screens with no transition at all, or with a long slide, and that is what makes navigation feel "plastic" even when each screen looks good.
 
-- **Continuity:** when one element exists on both screens (a card that opens into its detail page, a thumbnail that becomes the hero image), let it travel: a shared element transition. With the View Transitions API, give both the same `view-transition-name` and start the change with `document.startViewTransition()` (same-document) or `@view-transition { navigation: auto; }` (cross-document). Framework routers (Next.js, React Router, Astro) have their own hooks for it.
+- **Continuity:** when one element exists on both screens (a card that opens into its detail page, a thumbnail that becomes the hero image), let it travel: a shared element transition. With the View Transitions API, give both the same `view-transition-name` and start the change with `document.startViewTransition()` (same-document) or `@view-transition { navigation: auto; }` (cross-document: both pages carry the rule and share one origin). Framework routers (Next.js, React Router, Astro) have their own hooks for it.
 - **Direction:** forward navigation moves content in from the right or from below, back reverses it. Keep the offset small (8–24px) and pair it with a fade; full-screen slides feel slow on desktop.
 - **Crossfade** for unrelated screens: 200–250ms opacity, optionally `filter: blur(2px)` on the outgoing state, which blends the two states so the eye reads one change instead of two overlapping pictures.
 - **Keep the chrome still.** Navigation bars, sidebars and tabs that exist on both screens don't animate; only the content area changes.
@@ -86,14 +87,15 @@ AI-built apps usually swap screens with no transition at all, or with a long sli
 
 - Animate only `transform` and `opacity`; `width`, `height`, `top`, `margin` and `padding` force layout every frame. Animate `blur()` only below about 20px.
 - List the properties: `transition: transform 200ms, opacity 200ms`, never `transition: all` (Tailwind: `transition-transform`, `transition-opacity`, `transition-colors`, not `transition-all`).
-- Gate hover motion behind `@media (hover: hover) and (pointer: fine)`: on touch screens a tap fires hover and leaves it stuck.
+- Gate hover motion behind `@media (hover: hover) and (pointer: fine)`: on touch screens a tap fires hover and leaves it stuck. Tailwind v4's `hover:` already applies `(hover: hover)`.
 - `prefers-reduced-motion: reduce` means fewer and gentler animations, not none: keep opacity and colour fades, drop movement and scale.
   ```css
+  /* after the base .menu rules, so it wins */
   @media (prefers-reduced-motion: reduce) {
     .menu { transition: opacity 150ms ease; }
-    .menu { @starting-style { opacity: 0; transform: none; } }
   }
   ```
+  With `transform` gone from the transition the menu fades without moving.
   In Motion, read `useReducedMotion()` and set the movement offsets to 0. Tailwind has `motion-reduce:` and `motion-safe:` variants.
 
 ## Words that get the right animation from an AI

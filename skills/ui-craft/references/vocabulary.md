@@ -16,8 +16,8 @@ Users describe UI problems in feelings; code changes need properties and values.
 | 中文不好看、挤 | Latin typography on Chinese | `cjk-typography.md`, the first table |
 | 数字一跳一跳的 | Proportional figures | `tabular-nums` |
 | 点下去没反应、没手感 | No press feedback | `:active { transform: scale(0.97) }` |
-| 弹出来很突兀 | No enter animation, or growing from the centre or from `scale(0)` | `scale(0.95)` + fade, `transform-origin` at the trigger |
-| 动画拖沓、慢半拍 | `ease-in`, too long, or animation on a frequent action | ease-out, ≤ 250ms, none on keyboard actions |
+| 弹出来很突兀 | No enter animation, a popover growing from its centre, or anything from `scale(0)` | `scale(0.95)` + fade, `transform-origin` at the trigger (modals stay centred) |
+| 动画拖沓、慢半拍 | `ease-in`, too long, or animation on a frequent action | ease-out, ≤ 300ms, none on keyboard shortcuts |
 | 跳一下、闪一下 | Layout shift: font, image or data arriving; width changing with a number | Reserve space (fixed aspect ratio, skeleton), `tabular-nums` |
 | 切页面很生硬 | No transition, or the whole screen slides | Shared element or crossfade, 200–300ms, chrome stays still |
 | 一顿一顿、卡 | Animating `width`, `height`, `top`, or a big blur | Animate `transform` and `opacity` only |
