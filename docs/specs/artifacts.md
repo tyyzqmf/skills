@@ -217,14 +217,14 @@ pdf 和 office 的封面由 watcher 生成：`pdftoppm`（poppler，Linux 装 `p
 - `GET /api/search?q=&machine=&project=&type=&offset=&limit=`：返回命中的条目（不带 `excerpt`，它只用来搜索）和各筛选项的计数。`index/*.json` 按 ETag 缓存。
   - 搜索规则：按空格拆成多个词，每个词都要在某个字段里出现（不区分大小写，按子串匹配，中文也能搜）。
   - 排序：标题或文件名命中的排前面，其次是描述和标签命中的，同一档里新的在前。
-- `GET /`：列表页。顶部一句话标题，下面是深色的类型方块（带数量，点一下按类型筛选），再下面是机器、项目筛选和搜索框，然后是三栏卡片。没有筛选和搜索时，第一张卡横跨两栏。
+- `GET /`：列表页。顶部一行标题，下面是深色的类型方块（只有类型名和数量，点一下按类型筛选），再下面是机器、项目筛选和搜索框，然后是三栏卡片。没有筛选和搜索时，第一张卡横跨两栏，封面和同一行的卡一样高。
   - 卡片从上到下：类型 · 时间 · 项目或机器、封面、标题、描述、需求原话（一行）、派生步骤的错误。
   - 封面：图片和视频直接显示；md 和 html 用缩小的 iframe 显示页面本身，打开的地址和详情页相同（html 按 1280 px 宽、md 按 960 px 宽排版，再缩到卡片宽度）；pdf、office 显示第一页：像一张纸放在类型底色上，竖版文档露出上半页，横版幻灯片整页可见；还没有封面的 pdf、office，以及超过 2 MB 的 md、html，显示扩展名和文件名。
   - 封面 iframe 的 `sandbox`：html 只给 `allow-scripts`，md 什么都不给。卡片里的页面不能弹窗、提交表单或跳走，但 html 的脚本在列表页滚到它时就会运行。
   - 卡片离屏幕 1500 px 以内才放进 iframe，离开就移除，一直往下滚也只留少量页面在内存里。
 - `GET /static/…`：字体和 logo，不用登录，带 `Access-Control-Allow-Origin: *`，沙箱里的 md 页面也能用这些字体。
 - 外观用 MingfeiQ brand 的颜色和字体（`skills/brand/tokens/tokens.json`）：Space Grotesk、Inter 和 JetBrains Mono 只取拉丁字符子集，转成 woff2 放在 `web/static/fonts/`；中文用系统字体。
-- `GET /view/<key>`：标题、描述、下载和全屏预览按钮、标签；下面左边是预览区，右边一栏依次是需求原话、补充说明、详情、历史版本。
+- `GET /view/<key>`：标题、描述、标签、下载和全屏预览按钮；下面左边是预览区，右边一栏依次是需求原话、补充说明、详情、历史版本。
   - 全屏预览把预览区放到全屏，按 Esc 退出。没有预览，或者浏览器不支持元素全屏（iPhone Safari）时不显示这个按钮。
   - md：iframe 打开 `/files/<key>?render=md`，在沙箱里渲染。开头的 YAML front matter 不显示。
   - html、pdf：iframe 打开 `/files/<key>`。
