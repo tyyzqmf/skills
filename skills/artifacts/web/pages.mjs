@@ -83,12 +83,12 @@ button,input,select{font:inherit;color:inherit}
 .card .err{margin:8px 0 0;font-size:13px;color:var(--danger)}
 .shot{position:absolute;inset:0;transition:transform .3s cubic-bezier(.2,.7,.2,1);transform-origin:50% 0}
 .shot iframe{position:absolute;left:0;top:0;height:calc(100% / var(--s,1));border:0;background:#fff;transform:scale(var(--s,1));transform-origin:0 0;pointer-events:none}
-.ext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:var(--muted)}
+.ext{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;color:var(--muted)}
 .ext svg{width:40px;height:40px}
 .ext .x{font:13px var(--mono);letter-spacing:.04em}
-.ext .f{position:absolute;left:24px;right:24px;bottom:20px;font:12px var(--mono);overflow-wrap:anywhere}
+.ext .f{max-width:100%;margin-top:8px;font:12px/1.5 var(--mono);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .c-video{background:var(--night)}
-/* A pdf or office cover: page 1 as a sheet on the type's tint. Portrait pages show their top, slides all of it. */
+/* A pdf or office cover: page 1 as a sheet on the neutral tint. Portrait pages show their top, slides all of it. */
 .cover.page{display:flex;justify-content:center;align-items:flex-start;padding:24px 24px 0}
 .cover.page img{width:70%;height:auto;object-fit:contain;background:#fff;border-radius:3px 3px 0 0;box-shadow:0 1px 2px rgba(15,20,19,.08),0 8px 24px rgba(15,20,19,.1);opacity:0;transition:opacity .2s ease-out,transform .3s cubic-bezier(.2,.7,.2,1)}
 .cover.page.wide{align-items:center;padding:24px}
@@ -186,7 +186,7 @@ dd.path{font:12.5px/1.6 var(--mono)}
 }
 /* Hover looks only where there is a pointer that hovers: a tap on a phone would leave them stuck on. */
 @media (hover:hover) and (pointer:fine){
-  .pill:hover,.sel select:hover{border-color:var(--brand-100);background:var(--brand-50)}
+  .pill:hover,.sel select:not(.on):hover{border-color:var(--brand-100);background:var(--brand-50)}
   .pill.solid:hover{background:#16362C;border-color:#16362C}
   .tile:hover{background:var(--night-2)}
   .tile:first-child:hover{background:none}
@@ -335,7 +335,6 @@ function cover(it){
     v.addEventListener('loadedmetadata',()=>{if(isFinite(v.duration)){const s=Math.round(v.duration);d.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');d.hidden=false}});
     c.append(v,el('span','play'),d);return c;
   }
-  c.classList.add('c-'+it.type);
   if(it.cover){
     // shown once loaded, when its shape says whether it is a portrait page or a slide; a broken one falls back to the extension
     c.classList.add('page');const i=el('img');i.loading='lazy';i.decoding='async';i.alt='';
