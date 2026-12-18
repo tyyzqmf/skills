@@ -2,6 +2,6 @@
 python-pptx==1.0.2
 fonttools==4.69.1
 markdown==3.11.4
-pypdf==7.2.0
-playwright==1.65.2
+pypdf==7.3.1
+playwright==1.66.0
 brotli==1.2.1
