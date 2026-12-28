@@ -417,3 +417,37 @@ test("process: files git tracks are archived when told, but not a repo's notes o
   }
 });
 
+test("isTold: a file newer than the last log read rereads the logs instead of waiting for the retry", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), ".artifacts-pipeline-"));
+  try {
+    const toldPaths = new Set();
+    const reads = [];
+    const told = {
+      lastRefresh: Date.now() - 3e3, // read 3 s ago, so a plain refresh() reads nothing
+      pending: [], // lines appended to the logs since that read
+      async refresh({ force = false } = {}) {
+        reads.push(force);
+        if (!force) return;
+        this.lastRefresh = Date.now();
+        for (const p of this.pending.splice(0)) toldPaths.add(p);
+      },
+      has: (p) => toldPaths.has(p),
+    };
+    const pipeline = new Pipeline({ s3: fakeS3(), bedrock: null, bucket: "b", machine: "m", roots: [{ path: dir }], told, log: () => {} });
+    const fresh = path.join(dir, "fresh.html");
+    await fs.writeFile(fresh, "<h1>new</h1>");
+    told.pending.push(fresh);
+    assert.equal(await pipeline.isTold(fresh), true);
+    assert.deepEqual(reads, [false, true]);
+
+    // written before the last read: that read already saw whatever told it, no second read
+    const stale = path.join(dir, "stale.html");
+    await fs.writeFile(stale, "<h1>old</h1>");
+    await fs.utimes(stale, new Date(Date.now() - 60e3), new Date(Date.now() - 60e3));
+    reads.length = 0;
+    assert.equal(await pipeline.isTold(stale), false);
+    assert.deepEqual(reads, [false]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

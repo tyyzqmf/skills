@@ -63,8 +63,15 @@ export class Pipeline {
 
   /** Whether a new file may be archived: it was told to the user, or an archived page refers to it. */
   async isTold(absPath) {
-    await this.ctx.told.refresh();
-    return this.ctx.told.has(absPath) || this.pages.has(absPath);
+    const { told } = this.ctx;
+    await told.refresh();
+    if (told.has(absPath) || (await this.pages.has(absPath))) return true;
+    // Written since the logs were last read (at most every 10 s): the line telling it may be there by
+    // now. Without this a new file waits a minute for the retry, time enough for a session to commit it.
+    const mtime = (await fs.lstat(absPath).catch(() => null))?.mtimeMs;
+    if (!(mtime >= told.lastRefresh)) return false;
+    await told.refresh({ force: true });
+    return told.has(absPath);
   }
 
   async entries() {
