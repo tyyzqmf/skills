@@ -119,6 +119,11 @@ test("Told: a file a reply only names counts when it changed after its session s
     await told.refresh();
     for (const p of ["/tmp/scans/new.png", "/tmp/r/report.pdf", "/tmp/r/notes.md"]) assert.ok(told.has(p), p);
     for (const p of ["/tmp/me/statement.pdf", "/tmp/scans/a.pdf", "/tmp/scans/gone.pdf"]) assert.ok(!told.has(p), p);
+    // which() says how: written by the agent or only named, and when the session that told it started
+    assert.deepEqual(told.which("/tmp/r/notes.md"), { wrote: true, since: now - 60e3 });
+    assert.deepEqual(told.which("/tmp/r/report.pdf"), { wrote: false, since: now - 60e3 });
+    assert.deepEqual(told.which("/tmp/scans/new.png"), { wrote: false, since: now - 60e3 });
+    assert.equal(told.which("/tmp/me/statement.pdf"), null);
   } finally {
     await fs.rm(home, { recursive: true, force: true });
   }

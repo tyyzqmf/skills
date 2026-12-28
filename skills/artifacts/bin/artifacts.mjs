@@ -416,7 +416,7 @@ async function cmdBackfill(args) {
   if (!(days > 0)) die("--days must be a positive number");
   const sinceMs = Date.now() - days * 86400e3;
   const { cfg, pipeline, told } = await session({ toldAgeMs: days * 86400e3 });
-  const { gitInfo } = await import("../lib/git.mjs");
+  const { gitInfo, trackedSkip } = await import("../lib/git.mjs");
   const { sha256 } = await import("../lib/pipeline.mjs");
   const known = await pipeline.entries();
   const shas = new Set(Object.values(known).map((e) => e.sha256));
@@ -425,7 +425,7 @@ async function cmdBackfill(args) {
   const skip = (k) => { skipped[k] = (skipped[k] ?? 0) + 1; };
   await told.refresh({ force: true });
   const NOT_TOLD = "agent 没跟用户提过的";
-  const QUIET = "quiet"; // skipped without being counted, as before: tracked by git, not our own file
+  const QUIET = "quiet"; // skipped without being counted, as before: tracked by git and not let in, not our own file
   // The same checks, in the same order, as pipeline.process. Returns why f is skipped, or adds it to todo.
   const check = async (f) => {
     const prev = known[f.path];
@@ -436,7 +436,7 @@ async function cmdBackfill(args) {
     const inPage = !prev && (await pipeline.pages.has(f.path));
     if (!prev && !inPage && !told.has(f.path)) return NOT_TOLD;
     const git = await gitInfo(f.path);
-    if (git.tracked) return QUIET;
+    if (git.tracked && (await trackedSkip(f.path, !prev && !inPage ? told.which(f.path) : null))) return QUIET;
     const kind = classify(f.path);
     const why = await notMadeHere(f.path, kind.type, { inRepo: Boolean(git.repo), roots: cfg.roots });
     if (why) return why.startsWith("saved") ? "抓下来的网页" : "项目副本里的文件";

@@ -7,7 +7,7 @@ import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { findContext } from "./context.mjs";
 import { describe, excerpt } from "./describe.mjs";
-import { gitInfo } from "./git.mjs";
+import { gitInfo, trackedSkip } from "./git.mjs";
 import { hasPicture, officeToPdf, pdfCover } from "./media.mjs";
 import { CONTENT_TYPES, MAX_SIZE, classify, coverKey, fileKey, holdsSecret, inRoots, notMadeHere, notWhatItSays, previewKey } from "./rules.mjs";
 import { readIndex, updateIndex } from "./index-store.mjs";
@@ -63,8 +63,16 @@ export class Pipeline {
 
   /** Whether a new file may be archived: it was told to the user, or an archived page refers to it. */
   async isTold(absPath) {
-    await this.ctx.told.refresh();
-    return this.ctx.told.has(absPath) || this.pages.has(absPath);
+    const { told } = this.ctx;
+    await told.refresh();
+    if (told.has(absPath) || (await this.pages.has(absPath))) return true;
+    // Written since the logs were last read (at most every 10 s): the line telling it may be there by
+    // now. Without this a new file waits a minute for the retry, time enough for a session to commit it.
+    // Not for an mtime in the future (a zip packed in another time zone): it would force a read on every retry.
+    const mtime = (await fs.lstat(absPath).catch(() => null))?.mtimeMs;
+    if (!(mtime >= told.lastRefresh && mtime <= Date.now() + 1000)) return false;
+    await told.refresh({ force: true });
+    return told.has(absPath);
   }
 
   async entries() {
@@ -150,7 +158,10 @@ export class Pipeline {
     }
 
     const git = await gitInfo(absPath);
-    if (git.tracked) return "skip: tracked by git";
+    if (git.tracked && !force) {
+      const why = await trackedSkip(absPath, isNew && !inPage ? this.ctx.told.which(absPath) : null);
+      if (why) return why;
+    }
     // An explicit upload (force) archives the file whatever it looks like.
     if (!force) {
       const why = await notMadeHere(absPath, kind.type, { inRepo: Boolean(git.repo), roots: this.ctx.roots });

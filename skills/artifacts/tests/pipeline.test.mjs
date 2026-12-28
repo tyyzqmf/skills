@@ -355,3 +355,114 @@ test("process: a pdf gets its first page as a cover; upload gives one to an entr
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("process: files git tracks are archived when told, but not a repo's notes or old files a reply only names", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), ".artifacts-pipeline-"));
+  const home = process.env.HOME;
+  process.env.HOME = dir;
+  const git = (env, ...args) => {
+    const r = spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd: repo, env: { ...process.env, ...env } });
+    assert.equal(r.status, 0, r.stderr?.toString());
+  };
+  const repo = path.join(dir, "docs-repo");
+  try {
+    await fs.mkdir(path.join(repo, "notes"), { recursive: true });
+    git({}, "init", "-q", "-b", "main");
+    // a meeting note committed long before the session
+    const old = path.join(repo, "notes", "meeting.md");
+    await fs.writeFile(old, "# 纪要");
+    git({}, "add", ".");
+    const longAgo = "2026-01-01T00:00:00Z";
+    git({ GIT_AUTHOR_DATE: longAgo, GIT_COMMITTER_DATE: longAgo }, "commit", "-qm", "old");
+
+    const since = Date.now() - 60e3; // the session started a minute ago
+    const records = new Map(); // path -> Told.which() record
+    const told = { refresh: async () => {}, has: (p) => records.has(p), which: (p) => records.get(p) ?? null };
+    const bedrock = { send: async () => { throw new Error("no model in tests"); } };
+    const pipeline = new Pipeline({ s3: fakeS3(), bedrock, bucket: "b", machine: "m", model: "x", region: "us-east-1", roots: [{ path: dir }], told, log: () => {} });
+
+    // written by the agent and committed before the watcher looked
+    const draft = path.join(repo, "draft.html");
+    await fs.writeFile(draft, "<h1>对齐稿</h1>");
+    // a script's output, only named in a reply, committed during the session
+    const pdf = path.join(repo, "report.pdf");
+    await fs.writeFile(pdf, "%PDF-1.4 report");
+    const readme = path.join(repo, "README.md");
+    await fs.writeFile(readme, "# repo");
+    git({}, "add", ".");
+    git({}, "commit", "-qm", "outputs");
+    records.set(draft, { wrote: true, since });
+    records.set(pdf, { wrote: false, since });
+    records.set(readme, { wrote: true, since });
+    records.set(old, { wrote: false, since }); // a reply cites it after a fresh checkout
+    assert.equal(await pipeline.process(draft), "uploaded");
+    assert.equal(await pipeline.process(pdf), "uploaded");
+    assert.equal(await pipeline.process(readme), "skip: a repo's notes, tracked by git");
+    assert.equal(await pipeline.process(old), "skip: tracked by git, unchanged since before the session that named it");
+
+    // a repo's own config never runs a command: it may be one an agent unpacked
+    const marker = path.join(dir, "fsmonitor-ran");
+    git({}, "config", "core.fsmonitor", `touch ${marker}`);
+    assert.equal(await pipeline.process(old), "skip: tracked by git, unchanged since before the session that named it");
+    await assert.rejects(fs.access(marker));
+
+    // the same old note, changed in the session (not yet committed), counts
+    await fs.writeFile(old, "# 纪要（补充）");
+    assert.equal(await pipeline.process(old), "uploaded");
+    // an archived file keeps getting its committed versions without being told again
+    records.clear();
+    await fs.writeFile(draft, "<h1>对齐稿 v2</h1>");
+    git({}, "commit", "-qam", "v2");
+    assert.equal(await pipeline.process(draft), "uploaded");
+    assert.equal((await pipeline.entries())[draft].versions, 2);
+    // an explicit upload takes a repo's notes too
+    assert.equal(await pipeline.process(readme, { force: true }), "uploaded");
+  } finally {
+    process.env.HOME = home;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("isTold: a file newer than the last log read rereads the logs instead of waiting for the retry", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), ".artifacts-pipeline-"));
+  try {
+    const toldPaths = new Set();
+    const reads = [];
+    const told = {
+      lastRefresh: Date.now() - 3e3, // read 3 s ago, so a plain refresh() reads nothing
+      pending: [], // lines appended to the logs since that read
+      async refresh({ force = false } = {}) {
+        reads.push(force);
+        if (!force) return;
+        this.lastRefresh = Date.now();
+        for (const p of this.pending.splice(0)) toldPaths.add(p);
+      },
+      has: (p) => toldPaths.has(p),
+    };
+    const pipeline = new Pipeline({ s3: fakeS3(), bedrock: null, bucket: "b", machine: "m", roots: [{ path: dir }], told, log: () => {} });
+    const fresh = path.join(dir, "fresh.html");
+    await fs.writeFile(fresh, "<h1>new</h1>");
+    told.pending.push(fresh);
+    assert.equal(await pipeline.isTold(fresh), true);
+    assert.deepEqual(reads, [false, true]);
+
+    // written before the last read: that read already saw whatever told it, no second read
+    const stale = path.join(dir, "stale.html");
+    await fs.writeFile(stale, "<h1>old</h1>");
+    await fs.utimes(stale, new Date(Date.now() - 60e3), new Date(Date.now() - 60e3));
+    reads.length = 0;
+    assert.equal(await pipeline.isTold(stale), false);
+    assert.deepEqual(reads, [false]);
+
+    // an mtime in the future (a zip packed in UTC+8, unpacked here) never forces a read
+    const ahead = path.join(dir, "ahead.html");
+    await fs.writeFile(ahead, "<h1>later</h1>");
+    await fs.utimes(ahead, new Date(Date.now() + 8 * 3600e3), new Date(Date.now() + 8 * 3600e3));
+    reads.length = 0;
+    assert.equal(await pipeline.isTold(ahead), false);
+    assert.equal(await pipeline.isTold(ahead), false);
+    assert.deepEqual(reads, [false, false]);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
