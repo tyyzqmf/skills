@@ -400,6 +400,12 @@ test("process: files git tracks are archived when told, but not a repo's notes o
     assert.equal(await pipeline.process(readme), "skip: a repo's notes, tracked by git");
     assert.equal(await pipeline.process(old), "skip: tracked by git, unchanged since before the session that named it");
 
+    // a repo's own config never runs a command: it may be one an agent unpacked
+    const marker = path.join(dir, "fsmonitor-ran");
+    git({}, "config", "core.fsmonitor", `touch ${marker}`);
+    assert.equal(await pipeline.process(old), "skip: tracked by git, unchanged since before the session that named it");
+    await assert.rejects(fs.access(marker));
+
     // the same old note, changed in the session (not yet committed), counts
     await fs.writeFile(old, "# 纪要（补充）");
     assert.equal(await pipeline.process(old), "uploaded");

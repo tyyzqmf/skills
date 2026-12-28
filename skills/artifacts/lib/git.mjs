@@ -1,5 +1,7 @@
 // Git facts about a file: is it tracked, and which project/branch it belongs to; which tracked files are archived.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -7,7 +9,8 @@ const run = promisify(execFile);
 
 async function git(dir, args) {
   try {
-    const { stdout } = await run("git", ["-C", dir, ...args], { maxBuffer: 1 << 20 });
+    // Any repo under the roots may be one an agent unpacked; its config mustn't run commands (fsmonitor).
+    const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-C", dir, ...args], { maxBuffer: 1 << 20 });
     return { ok: true, out: stdout.trim() };
   } catch (e) {
     if (e.code === "ENOENT") throw new Error("git is not installed");
@@ -34,12 +37,18 @@ const REPO_NOTES = new Set(["readme.md", "agents.md", "claude.md", "skill.md"]);
 // Commit times are whole seconds, and the clocks of the session log and git may differ a little.
 const SLACK_MS = 5000;
 
-/** When a tracked file last changed: now when it differs from HEAD, else its last commit's time. */
+/**
+ * When a tracked file last changed: now when it differs from HEAD, else its last commit's time. The
+ * file's blob id is hashed here, not by `git status` or `hash-object`: those run what the repo's own
+ * config names (fsmonitor, clean filters), and a repo under the roots may be one an agent unpacked.
+ */
 export async function changedAt(absPath) {
   const dir = path.dirname(absPath);
-  const spec = `:(literal)${absPath}`;
-  if ((await git(dir, ["status", "--porcelain", "--", spec])).out) return Date.now();
-  const t = Number((await git(dir, ["log", "-1", "--format=%ct", "--", spec])).out);
+  const head = (await git(dir, ["rev-parse", "-q", "--verify", `HEAD:./${path.basename(absPath)}`])).out;
+  const body = await fs.readFile(absPath);
+  const blob = createHash(head.length === 64 ? "sha256" : "sha1").update(`blob ${body.length}\0`).update(body).digest("hex");
+  if (blob !== head) return Date.now();
+  const t = Number((await git(dir, ["log", "-1", "--format=%ct", "--", `:(literal)${absPath}`])).out);
   return t ? t * 1000 : -Infinity;
 }
 
