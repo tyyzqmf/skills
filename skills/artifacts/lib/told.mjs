@@ -100,17 +100,25 @@ export class Told {
    * ("帮我看下 /tmp/dl/statement.pdf") is theirs, however long the session has been open.
    */
   has(absPath) {
+    return this.which(absPath) !== null;
+  }
+
+  /**
+   * How absPath was told, or null when it wasn't (the rules of has()): {wrote, since}, wrote when an
+   * agent wrote this very file, since when the earliest session that told it started.
+   */
+  which(absPath) {
     const cutoff = this.now() - this.maxAgeMs;
     const dir = path.dirname(absPath);
     let mtime; // read once, only when a named path needs it
     const told = (p) => {
       const e = this.paths.get(p);
-      if (!e || e.t < cutoff) return false;
-      if (e.wrote && p === absPath) return true;
+      if (!e || e.t < cutoff) return null;
+      if (e.wrote && p === absPath) return { wrote: true, since: e.since };
       mtime ??= this.mtimeOf(absPath) ?? -Infinity;
-      return mtime >= e.since - SLACK_MS && mtime > this.#asked(absPath);
+      return mtime >= e.since - SLACK_MS && mtime > this.#asked(absPath) ? { wrote: false, since: e.since } : null;
     };
-    return told(absPath) || (![path.parse(dir).root, this.home, os.tmpdir(), "/tmp"].includes(dir) && told(dir));
+    return told(absPath) ?? (![path.parse(dir).root, this.home, os.tmpdir(), "/tmp"].includes(dir) ? told(dir) : null);
   }
 
   /** Read new session log lines; at most once per minRefreshMs unless forced. */

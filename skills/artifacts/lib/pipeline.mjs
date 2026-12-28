@@ -7,7 +7,7 @@ import path from "node:path";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { findContext } from "./context.mjs";
 import { describe, excerpt } from "./describe.mjs";
-import { gitInfo } from "./git.mjs";
+import { gitInfo, trackedSkip } from "./git.mjs";
 import { hasPicture, officeToPdf, pdfCover } from "./media.mjs";
 import { CONTENT_TYPES, MAX_SIZE, classify, coverKey, fileKey, holdsSecret, inRoots, notMadeHere, notWhatItSays, previewKey } from "./rules.mjs";
 import { readIndex, updateIndex } from "./index-store.mjs";
@@ -150,7 +150,10 @@ export class Pipeline {
     }
 
     const git = await gitInfo(absPath);
-    if (git.tracked) return "skip: tracked by git";
+    if (git.tracked && !force) {
+      const why = await trackedSkip(absPath, isNew && !inPage ? this.ctx.told.which(absPath) : null);
+      if (why) return why;
+    }
     // An explicit upload (force) archives the file whatever it looks like.
     if (!force) {
       const why = await notMadeHere(absPath, kind.type, { inRepo: Boolean(git.repo), roots: this.ctx.roots });

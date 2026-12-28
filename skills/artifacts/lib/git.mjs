@@ -1,4 +1,4 @@
-// Git facts about a file: is it tracked, and which project/branch it belongs to.
+// Git facts about a file: is it tracked, and which project/branch it belongs to; which tracked files are archived.
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -27,4 +27,33 @@ export async function gitInfo(absPath) {
   const project = path.basename(common) === ".git" ? path.basename(path.dirname(common)) : path.basename(common).replace(/\.git$/, "");
   const tracked = (await git(dir, ["ls-files", "--error-unmatch", "--", `:(literal)${absPath}`])).ok;
   return { tracked, project, branch, repo };
+}
+
+// A repo's notes for its readers and agents: edited all the time, never what a session delivers.
+const REPO_NOTES = new Set(["readme.md", "agents.md", "claude.md", "skill.md"]);
+// Commit times are whole seconds, and the clocks of the session log and git may differ a little.
+const SLACK_MS = 5000;
+
+/** When a tracked file last changed: now when it differs from HEAD, else its last commit's time. */
+export async function changedAt(absPath) {
+  const dir = path.dirname(absPath);
+  const spec = `:(literal)${absPath}`;
+  if ((await git(dir, ["status", "--porcelain", "--", spec])).out) return Date.now();
+  const t = Number((await git(dir, ["log", "-1", "--format=%ct", "--", spec])).out);
+  return t ? t * 1000 : -Infinity;
+}
+
+/**
+ * Why a file git tracks isn't archived, or null when it is. A session that commits what it makes
+ * commits it within a minute of writing it, so a tracked file is archived like any other, except a
+ * repo's notes, and a new file an agent only named whose content is older than the session that
+ * named it: a new worktree writes every tracked file afresh, and a reply citing one doesn't make it
+ * an output. told is the Told record that let a new file in (Told.which), null for a file archived
+ * before or one an archived page shows.
+ */
+export async function trackedSkip(absPath, told) {
+  if (REPO_NOTES.has(path.basename(absPath).toLowerCase())) return "skip: a repo's notes, tracked by git";
+  if (!told || told.wrote) return null;
+  if ((await changedAt(absPath)) >= told.since - SLACK_MS) return null;
+  return "skip: tracked by git, unchanged since before the session that named it";
 }
