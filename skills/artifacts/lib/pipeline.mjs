@@ -68,8 +68,9 @@ export class Pipeline {
     if (told.has(absPath) || (await this.pages.has(absPath))) return true;
     // Written since the logs were last read (at most every 10 s): the line telling it may be there by
     // now. Without this a new file waits a minute for the retry, time enough for a session to commit it.
+    // Not for an mtime in the future (a zip packed in another time zone): it would force a read on every retry.
     const mtime = (await fs.lstat(absPath).catch(() => null))?.mtimeMs;
-    if (!(mtime >= told.lastRefresh)) return false;
+    if (!(mtime >= told.lastRefresh && mtime <= Date.now() + 1000)) return false;
     await told.refresh({ force: true });
     return told.has(absPath);
   }

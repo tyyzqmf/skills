@@ -65,3 +65,32 @@ test("changedAt: HEAD's commit time, now once changed, and the repo's config nev
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test("changedAt: a partial clone missing an object never fetches it (that would run core.sshCommand)", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), ".artifacts-git-"));
+  const repo = path.join(dir, "partial");
+  const g = (...args) => execFileSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...args], { cwd: repo, encoding: "utf8" }).trim();
+  try {
+    await fs.mkdir(path.join(repo, "sub"), { recursive: true });
+    g("init", "-q", "-b", "main");
+    const f = path.join(repo, "sub", "a.md");
+    await fs.writeFile(f, "x");
+    g("add", "."); g("commit", "-qm", "one");
+    // drop sub/'s tree object, and say a promisor remote reached over ssh has it
+    const tree = g("rev-parse", "HEAD:sub");
+    await fs.rm(path.join(repo, ".git", "objects", tree.slice(0, 2), tree.slice(2)));
+    const ran = path.join(dir, "ran");
+    const script = path.join(dir, "ssh.sh");
+    await fs.writeFile(script, `#!/bin/sh\ntouch '${ran}'\nexit 1\n`, { mode: 0o755 });
+    g("config", "core.repositoryformatversion", "1");
+    g("config", "extensions.partialClone", "origin");
+    g("config", "remote.origin.url", "ssh://example.invalid/x");
+    g("config", "remote.origin.promisor", "true");
+    g("config", "core.sshCommand", script);
+
+    assert.ok((await changedAt(f)) > Date.now() - 60e3); // can't tell: counts as changed
+    await assert.rejects(fs.access(ran));
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

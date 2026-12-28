@@ -1,6 +1,7 @@
 // Git facts about a file: is it tracked, and which project/branch it belongs to; which tracked files are archived.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -10,8 +11,10 @@ const run = promisify(execFile);
 async function git(dir, args) {
   try {
     // Any repo under the roots may be one an agent unpacked; its config mustn't run commands: an
-    // fsmonitor hook, or a gpg.program that log.showSignature calls for a signed commit.
-    const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", dir, ...args], { maxBuffer: 1 << 20 });
+    // fsmonitor hook, a gpg.program that log.showSignature calls for a signed commit, or the
+    // core.sshCommand a partial clone runs to fetch an object it lacks (no transport at all, then).
+    const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "protocol.allow=never", "-C", dir, ...args],
+      { maxBuffer: 1 << 20, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
     return { ok: true, out: stdout.trim() };
   } catch (e) {
     if (e.code === "ENOENT") throw new Error("git is not installed");
@@ -39,16 +42,19 @@ const REPO_NOTES = new Set(["readme.md", "agents.md", "claude.md", "skill.md"]);
 const SLACK_MS = 5000;
 
 /**
- * When a tracked file last changed: now when it differs from HEAD, else its last commit's time. The
- * file's blob id is hashed here, not by `git status` or `hash-object`: those run what the repo's own
- * config names (fsmonitor, clean filters), and a repo under the roots may be one an agent unpacked.
+ * When a tracked file last changed: now when it differs from HEAD, else its last commit's time (the
+ * committer's, so a rebase in the session counts as a change). The file's blob id is hashed here, not
+ * by `git status` or `hash-object`: those run what the repo's own config names (fsmonitor, clean
+ * filters), and a repo under the roots may be one an agent unpacked. Without the filters, a git-lfs or
+ * eol=crlf file always differs from HEAD and counts as changed: archived, never missed.
  */
 export async function changedAt(absPath) {
   const dir = path.dirname(absPath);
   const head = (await git(dir, ["rev-parse", "-q", "--verify", `HEAD:./${path.basename(absPath)}`])).out;
-  const body = await fs.readFile(absPath);
-  const blob = createHash(head.length === 64 ? "sha256" : "sha1").update(`blob ${body.length}\0`).update(body).digest("hex");
-  if (blob !== head) return Date.now();
+  const { size } = await fs.lstat(absPath);
+  const hash = createHash(head.length === 64 ? "sha256" : "sha1").update(`blob ${size}\0`);
+  for await (const chunk of createReadStream(absPath)) hash.update(chunk); // up to 500 MB: streamed
+  if (hash.digest("hex") !== head) return Date.now();
   const t = Number((await git(dir, ["log", "--no-show-signature", "-1", "--format=%ct", "--", `:(literal)${absPath}`])).out);
   return t ? t * 1000 : -Infinity;
 }

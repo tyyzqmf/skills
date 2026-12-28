@@ -453,6 +453,15 @@ test("isTold: a file newer than the last log read rereads the logs instead of wa
     reads.length = 0;
     assert.equal(await pipeline.isTold(stale), false);
     assert.deepEqual(reads, [false]);
+
+    // an mtime in the future (a zip packed in UTC+8, unpacked here) never forces a read
+    const ahead = path.join(dir, "ahead.html");
+    await fs.writeFile(ahead, "<h1>later</h1>");
+    await fs.utimes(ahead, new Date(Date.now() + 8 * 3600e3), new Date(Date.now() + 8 * 3600e3));
+    reads.length = 0;
+    assert.equal(await pipeline.isTold(ahead), false);
+    assert.equal(await pipeline.isTold(ahead), false);
+    assert.deepEqual(reads, [false, false]);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
