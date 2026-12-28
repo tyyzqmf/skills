@@ -9,8 +9,9 @@ const run = promisify(execFile);
 
 async function git(dir, args) {
   try {
-    // Any repo under the roots may be one an agent unpacked; its config mustn't run commands (fsmonitor).
-    const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-C", dir, ...args], { maxBuffer: 1 << 20 });
+    // Any repo under the roots may be one an agent unpacked; its config mustn't run commands: an
+    // fsmonitor hook, or a gpg.program that log.showSignature calls for a signed commit.
+    const { stdout } = await run("git", ["-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-C", dir, ...args], { maxBuffer: 1 << 20 });
     return { ok: true, out: stdout.trim() };
   } catch (e) {
     if (e.code === "ENOENT") throw new Error("git is not installed");
@@ -48,7 +49,7 @@ export async function changedAt(absPath) {
   const body = await fs.readFile(absPath);
   const blob = createHash(head.length === 64 ? "sha256" : "sha1").update(`blob ${body.length}\0`).update(body).digest("hex");
   if (blob !== head) return Date.now();
-  const t = Number((await git(dir, ["log", "-1", "--format=%ct", "--", `:(literal)${absPath}`])).out);
+  const t = Number((await git(dir, ["log", "--no-show-signature", "-1", "--format=%ct", "--", `:(literal)${absPath}`])).out);
   return t ? t * 1000 : -Infinity;
 }
 
