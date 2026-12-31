@@ -524,3 +524,79 @@ test('cross-site POSTs are refused; archived content cannot be framed by other s
     server.close();
   }
 });
+
+test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never reach entries tagged 禁止AI读取', async () => {
+  const { BASIC_USER, NO_AI_TAG } = await import('../web/app.mjs');
+  assert.equal(BASIC_USER, 'mingfeiq');
+  const body = (s) => ({ versions: [{ versionId: 'v1', lastModified: '2026-12-01T00:00:00.000Z', body: s }] });
+  const objects = new Map([
+    ['files/m/tmp/report.md', body('# 报告')],
+    ['files/m/tmp/secret.md', body('# 敏感')],
+    ['previews/m/tmp/secret.md.jpg', body('JPG')],
+  ]);
+  const pick = (key) => {
+    const o = objects.get(key);
+    if (!o) throw new NotFound(key);
+    return o.versions[0];
+  };
+  const store = {
+    indexes: async () => [{ machine: 'm', items: {
+      '/tmp/report.md': { key: 'files/m/tmp/report.md', path: '/tmp/report.md', name: 'report.md', machine: 'm', type: 'md', title: '周报', uploaded: '2026-12-02T00:00:00Z' },
+      '/tmp/secret.md': { key: 'files/m/tmp/secret.md', path: '/tmp/secret.md', name: 'secret.md', machine: 'm', type: 'md', title: '内部', tags: ['内部敏感', NO_AI_TAG], uploaded: '2026-12-03T00:00:00Z' },
+    } }],
+    versions: async (key) => (objects.get(key)?.versions ?? []).map(({ versionId, lastModified, body: b }) => ({ versionId, lastModified, size: b.length })),
+    head: async (key) => ({ size: Buffer.byteLength(pick(key).body) }),
+    get: async (key) => ({ body: Readable.from([Buffer.from(pick(key).body)]), size: Buffer.byteLength(pick(key).body) }),
+  };
+  const sessionKey = newSessionKey();
+  const app = createApp({ store, passwordHash: await hashPassword('pw'), sessionKey, renderMarkdown: (t) => t, failDelayMs: 0 });
+  const server = createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const basic = (user, pass) => `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  const get = (path, headers = {}) => fetch(base + path, { redirect: 'manual', headers });
+  const ok = { authorization: basic('mingfeiq', 'pw') };
+  try {
+    // a browser without a session still goes to the login page, and never sees a Basic challenge
+    const browser = await get('/');
+    assert.equal(browser.status, 302);
+    assert.equal(browser.headers.get('www-authenticate'), null);
+    // AWS Quick's crawler without credentials is asked for them
+    const quick = await get('/', { 'user-agent': 'amazon-Quick-on-behalf-of-1234' });
+    assert.equal(quick.status, 401);
+    assert.match(quick.headers.get('www-authenticate'), /^Basic /);
+
+    assert.equal((await get('/', ok)).status, 200);
+    const map = await get('/sitemap.xml', ok);
+    assert.equal(map.status, 200);
+    assert.match(map.headers.get('content-type'), /^application\/xml/);
+    const xml = await map.text();
+    assert.ok(xml.includes(`<loc>https://${new URL(base).host}/files/files/m/tmp/report.md</loc><lastmod>2026-12-02T00:00:00Z</lastmod>`), xml);
+    assert.ok(!xml.includes('secret'), xml);
+    assert.equal((await get('/files/files/m/tmp/report.md', ok)).status, 200);
+    // the tagged entry, its page, its file and its cover are not there for a Basic client
+    const found = await (await get('/api/search', ok)).json();
+    assert.deepEqual(found.items.map((e) => e.name), ['report.md']);
+    for (const p of ['/view/files/m/tmp/secret.md', '/files/files/m/tmp/secret.md', '/files/previews/m/tmp/secret.md.jpg']) {
+      assert.equal((await get(p, ok)).status, 404, p);
+    }
+    // a signed-in browser still sees it, and the sitemap leaves it out for everyone
+    const cookie = `${COOKIE}=${signSession(parseSessionKey(sessionKey))}`;
+    assert.equal((await get('/view/files/m/tmp/secret.md', { cookie })).status, 200);
+    assert.ok(!(await (await get('/sitemap.xml', { cookie })).text()).includes('secret'));
+
+    // a wrong user name or password is a 401 with a challenge; ten of them lock the client out, login form included
+    assert.equal((await get('/', { authorization: basic('admin', 'pw') })).status, 401);
+    const wrong = await get('/', { authorization: basic('mingfeiq', 'nope') });
+    assert.equal(wrong.status, 401);
+    assert.match(wrong.headers.get('www-authenticate'), /^Basic /);
+    for (let i = 0; i < 8; i++) await get('/', { authorization: basic('mingfeiq', 'nope') });
+    assert.equal((await get('/', { authorization: basic('mingfeiq', 'pw2') })).status, 429);
+    const form = await fetch(`${base}/login`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=pw' });
+    assert.equal(form.status, 429);
+    // a header that passed before is remembered, so a crawl already under way goes on
+    assert.equal((await get('/', ok)).status, 200);
+  } finally {
+    server.close();
+  }
+});
