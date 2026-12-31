@@ -23,6 +23,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(Path(__file__).parent))
+import editorial  # noqa: E402
 import motif  # noqa: E402
 from brandlib import load_tokens, logo_dir, mix, width  # noqa: E402
 from deck_html import CARD_COLOURS, blocks, stat_pt  # noqa: E402
@@ -233,17 +234,17 @@ def s_cover(deck, d, idx):
     th = DARK
     s = deck.new(th)
     draw_motif(s, "cover")
-    picture_h(s, th["logo"], MX, 0.6, 0.34)
+    picture_h(s, th["logo"], MX, SH - 0.6 - 0.34, 0.34)  # bottom-left, the corner opposite the blocks
     lw = 7.0  # as .t-cover .main in deck.css, clear of the blocks
     if d.get("kicker"):
         text(s, MX, 2.35, lw, 0.3, d["kicker"], "kicker", th["muted"])
     text(s, MX, 2.75, lw, 2.4, d["title"], "display", th["fg"])
     if d.get("subtitle"):
         text(s, MX, 5.0, lw, 0.8, d["subtitle"], "body", th["muted"])
-    if d.get("author"):
-        text(s, MX, SH - 1.0, lw, 0.3, d["author"], "meta", th["muted"], size=12)
+    if d.get("author"):  # author and date take the top-left corner the logo left
+        text(s, MX, 0.6, lw, 0.3, d["author"], "meta", th["muted"], size=12)
     if d.get("date"):
-        text(s, MX, SH - 1.0 + (0.3 if d.get("author") else 0), lw, 0.3, d["date"], "meta", th["muted"], size=12,
+        text(s, MX, 0.6 + (0.3 if d.get("author") else 0), lw, 0.3, d["date"], "meta", th["muted"], size=12,
              font="mono")
     if d.get("panel_text"):
         text(s, SW - MX - 4.2, SH - 1.0, 4.2, 0.4, d["panel_text"], "meta", th["muted"], size=12, align=PP_ALIGN.RIGHT)
@@ -476,7 +477,7 @@ def s_closing(deck, d, idx):
     th = DARK
     s = deck.new(th)
     draw_motif(s, "closing")
-    picture_h(s, th["logo"], MX, 0.6, 0.34)
+    picture_h(s, th["logo"], MX, SH - 0.6 - 0.34, 0.34)  # bottom-left, the corner opposite the blocks
     text(s, MX, 2.4, CW * 0.7, 1.4, d.get("title", "谢谢"), "display", th["fg"])
     if d.get("subtitle"):
         text(s, MX, 3.75, CW * 0.6, 0.8, d["subtitle"], "body", th["muted"])
@@ -484,8 +485,41 @@ def s_closing(deck, d, idx):
         text(s, MX, 4.9 + i * 0.42, CW, 0.35, line, "body", th["fg"], size=16)
 
 
+def s_editorial(deck, d, idx):
+    """editorial.shapes as native shapes: 1 unit = 1 pt on the 13.33 x 7.5 in slide."""
+    spec = {k: v for k, v in d.items() if k != "type"}
+    dark = bool(spec.get("dark"))
+    th = DARK if dark else LIGHT
+    s = deck.new(th)
+    k = SW / editorial.W  # inches per unit
+    for sh in editorial.shapes(spec, f"slide {idx}", source=True):
+        if sh[0] == "rect":
+            _, x, y, w, h, fill = sh
+            rect(s, x * k, y * k, w * k, h * k, fill)
+        elif sh[0] == "poly":
+            pts = [(int(Inches(px * k)), int(Inches(py * k))) for px, py in sh[1]]
+            fb = s.shapes.build_freeform(*pts[0], scale=1.0)
+            fb.add_line_segments(pts[1:], close=True)
+            shp = fb.convert_to_shape()
+            shp.fill.solid(); shp.fill.fore_color.rgb = rgb(sh[2])
+            shp.line.fill.background(); shp.shadow.inherit = False
+        else:  # the SVG places text by its baseline; a text box by its top, one line high
+            _, x, y, txt, size, fill, font, anchor = sh
+            w = editorial.text_width(txt, size, font, 400 if font == "mono" else 500) * 1.08 + 4
+            left = x - w if anchor == "end" else x
+            tb, tf = textbox(s, left * k, (y - size * editorial.ASCENT) * k, w * k, size * 1.25 * k)
+            p = tf.paragraphs[0]
+            p.alignment = PP_ALIGN.RIGHT if anchor == "end" else PP_ALIGN.LEFT
+            p.line_spacing = 1.0
+            add_runs(p, txt, font, size, fill, False, -0.03 if size >= 100 else 0.0, 400 if font == "mono" else 500)
+    picture_h(s, th["logo"], MX, 0.42, 0.26)
+    text(s, SW - MX - 2.5, 0.47, 2.5, 0.25, f"{idx:02d} / {deck.total:02d}", "meta", th["muted"],
+         align=PP_ALIGN.RIGHT, font="mono")
+
+
 TYPES = {"cover": s_cover, "agenda": s_agenda, "section": s_section, "bullets": s_bullets, "cards": s_cards,
-         "chart": s_chart, "stat": s_stat, "quote": s_quote, "table": s_table, "closing": s_closing}
+         "chart": s_chart, "stat": s_stat, "quote": s_quote, "table": s_table, "closing": s_closing,
+         "editorial": s_editorial}
 
 
 # ---------------------------------------------------------------- theme

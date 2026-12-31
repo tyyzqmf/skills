@@ -85,6 +85,11 @@ def read_md(src: str, base: Path | None = None) -> Copy:
             chart_copy(json.loads(re.sub(r"\{\{[^{}]*\}\}", "0", block)), c)
         except (ValueError, AttributeError):
             pass  # report.py stops on a chart block that is not valid JSON
+    for block in re.findall(r"```editorial\n(.*?)```", body, flags=re.S):
+        try:
+            editorial_copy(json.loads(re.sub(r"\{\{[^{}]*\}\}", "0", block)), c)
+        except (ValueError, AttributeError):
+            pass  # report.py stops on an editorial block that is not valid JSON
     body = re.sub(r"```.*?```", " ", body, flags=re.S)  # code and chart specs are not copy
     if base is not None:  # the text inside figures drawn with figures.Figure is copy too
         for src_ in re.findall(r"!\[[^\]]*\]\(([^)\s]+\.svg)\)", body):
@@ -119,6 +124,16 @@ def chart_copy(spec: dict, c: Copy) -> None:
             c.text.append(v)
 
 
+def editorial_copy(spec: dict, c: Copy) -> None:
+    """The text an editorial figure prints (```editorial blocks and editorial slides)."""
+    for k in ("value", "label", "caption", "name", "rest"):
+        if isinstance(spec.get(k), str):
+            c.text.append(spec[k])
+    c.text += [str(it.get("name", "")) for it in spec.get("items", []) if isinstance(it, dict)]
+    if spec.get("source"):
+        c.text.append(f"来源：{spec['source']}")
+
+
 def read_deck(spec: dict) -> Copy:
     c = Copy()
     c.text += [str(spec[k]) for k in ("title", "footer") if spec.get(k)]
@@ -139,7 +154,9 @@ def read_deck(spec: dict) -> Copy:
         c.text += [str(ser.get("name", "")) for ser in sd.get("series", []) if isinstance(ser, dict)]
         if sd.get("center"):
             c.text += [str(sd["center"].get(k, "")) for k in ("value", "label")]
-        for it in sd.get("items", []) + sd.get("bullets", []):
+        if sd.get("type") == "editorial":
+            editorial_copy(sd, c)
+        for it in (sd.get("items", []) if sd.get("type") != "editorial" else []) + sd.get("bullets", []):
             c.text += [it] if isinstance(it, str) else [it.get("title", ""), it.get("text", "")]
         for cd in sd.get("cards", []):
             c.headings.append(cd.get("title", ""))

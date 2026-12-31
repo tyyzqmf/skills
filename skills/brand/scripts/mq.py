@@ -78,6 +78,7 @@ SLIDE_FIELDS = {
     "stat": ({"value", "label"}, {"kicker", "text", "dark"}),
     "quote": ({"quote"}, {"by"}),
     "closing": (set(), {"title", "subtitle", "contacts"}),
+    "editorial": ({"kind", "value", "label"}, {"items", "share", "name", "rest", "caption", "dark", "colour", "source"}),
 }
 
 
@@ -111,6 +112,10 @@ def _check_fit(i: int, kind: str, sd: dict) -> None:
         raise SystemExit(f"slide {i} ({kind}): {what} {text!r} is {width(text)} wide, the slot holds {limit} "
                          f"(a CJK character counts 2). {fix}")
 
+    if kind == "editorial":  # the figure's own checks: data, fit and contrast
+        import editorial
+
+        editorial.shapes({k: v for k, v in sd.items() if k != "type"}, f"slide {i} (editorial)", source=True)
     tk = sd.get("takeaway") or {}
     if "value" in tk and width(tk["value"]) > FIT["takeaway"]:
         stop("takeaway value", tk["value"], FIT["takeaway"], "Keep just the number there and put the unit in the label.")

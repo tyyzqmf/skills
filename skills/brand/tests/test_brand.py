@@ -185,6 +185,15 @@ class Charts(unittest.TestCase):
         htmlkit.normalize_chart({**self.base, "chart": "bar", "note": {"at": 1, "text": "x"}, "highlight": 1})
         htmlkit.normalize_chart({**self.base, "chart": "bar", "note": {"at": 1, "text": "x"}, "highlight": "last"})
 
+    def test_area_and_radar_are_solid(self):
+        import re
+
+        src = (BRAND / "charts" / "src" / "mq-charts.tsx").read_text(encoding="utf-8")
+        self.assertNotIn("linearGradient", src)
+        self.assertNotIn("linearGradient", (BRAND / "charts" / "dist" / "mq-charts.js").read_text(encoding="utf-8"))
+        for v in re.findall(r"fillOpacity=\{([^}]*)\}", src):
+            self.assertRegex(v, r"^(1|multi \? 0 : 1)$")
+
     def test_script_close_in_spec_cannot_break_the_page(self):
         slot = htmlkit.chart_slot({**self.base, "chart": "bar", "categories": ["</script><b>", "b"]})
         self.assertEqual(slot.count("</script>"), 1)
@@ -626,6 +635,97 @@ class Site(unittest.TestCase):
                 pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
                 browser.close()
+
+
+class Editorial(unittest.TestCase):
+    """editorial.py: one big number and blocks sized by the data (guidelines.md, 数据可视化)."""
+    COMPARE = {"kind": "compare", "value": "+42%", "label": "迁移后查询变快",
+               "items": [{"name": "迁移前", "value": 1.0}, {"name": "迁移后", "value": 1.42}]}
+
+    def blocks(self, spec):
+        import editorial
+
+        return [sh for sh in editorial.shapes(spec)[1:] if sh[0] == "rect"]
+
+    def test_block_heights_follow_the_data_from_zero(self):
+        import editorial
+
+        a, b = self.blocks(self.COMPARE)
+        self.assertAlmostEqual(a[4] / b[4], 1.0 / 1.42, places=6)
+        self.assertEqual({a[2] + a[4], b[2] + b[4]}, {editorial.H})  # on the bottom edge
+        self.assertAlmostEqual(b[1] + b[3], editorial.W)              # packed to the right
+        vals = [3, 5, 4, 8]
+        steps = self.blocks({"kind": "trend", "value": "8", "label": "x",
+                             "items": [{"name": f"Q{i}", "value": v} for i, v in enumerate(vals, 1)]})
+        for st, v in zip(steps, vals):
+            self.assertAlmostEqual(st[4] / steps[-1][4], v / 8, places=6)
+            self.assertGreaterEqual(st[2], editorial.TOP - 1e-6)
+
+    def test_part_ring_angle_is_the_share(self):
+        import math
+        import editorial
+
+        polys = [sh for sh in editorial.shapes({"kind": "part", "value": "64%", "label": "x", "share": 64,
+                                                "name": "甲", "rest": "乙"}) if sh[0] == "poly"]
+        cx, cy = editorial.W - 24 - (editorial.H - editorial.TOP - 20), editorial.H
+        ex, ey = polys[0][1][len(polys[0][1]) // 2 - 1]  # the share's outer end
+        self.assertAlmostEqual(180 - math.degrees(math.atan2(cy - ey, ex - cx)), 180 * 0.64, places=4)
+
+    def test_the_emphasis_is_the_last_item_and_tags_read(self):
+        import editorial
+        from brandlib import contrast
+
+        a, b = self.blocks(self.COMPARE)
+        p = editorial.palette(False)
+        self.assertEqual((a[5], b[5]), (p["stone"], p["accent"]))
+        for sh in editorial.shapes({**self.COMPARE, "dark": True, "colour": "coral-2"}):
+            if sh[0] == "text" and sh[6] == "mono":
+                block = next(r for r in self.blocks({**self.COMPARE, "dark": True, "colour": "coral-2"})
+                             if r[1] <= sh[1] <= r[1] + r[3] and r[2] <= sh[2] <= r[2] + r[4])
+                self.assertGreaterEqual(contrast(block[5], sh[5]), 4.5)
+        self.assertNotIn("<use", editorial.svg(self.COMPARE))  # no glyph tiles in a data figure
+
+    def test_bad_specs_stop(self):
+        import editorial
+
+        for bad in ({**self.COMPARE, "items": [{"name": "a", "value": 0}, {"name": "b", "value": 1}]},
+                    {**self.COMPARE, "items": self.COMPARE["items"][:1]},
+                    {**self.COMPARE, "value": "+42.0000%"},
+                    {**self.COMPARE, "label": "很长" * 30},
+                    {**self.COMPARE, "colour": "orange"},
+                    {**self.COMPARE, "kind": "pie"},
+                    {**self.COMPARE, "size": 3},
+                    {"kind": "part", "value": "1", "label": "x", "share": 100, "name": "a", "rest": "b"},
+                    {"kind": "part", "value": "1", "label": "x", "share": 50, "name": "a"},
+                    {"kind": "hero", "value": "1", "label": "x"},
+                    {"kind": "hero", "value": "1", "label": "x", "caption": "很长的说明" * 8}):
+            with self.assertRaises(SystemExit, msg=bad):
+                editorial.svg(bad)
+        with self.assertRaises(SystemExit):
+            editorial.svg({**self.COMPARE, "source": "很长的来源" * 12}, source=True)
+
+    def test_report_blocks_are_numbered_with_the_charts(self):
+        import report
+
+        chart = '```chart\n{"chart": "bar", "categories": ["a"], "series": [{"name": "s", "values": [1]}], "card": {"title": "t"}}\n```\n\n'
+        ed = "```editorial\n" + json.dumps({**self.COMPARE, "source": "日志"}, ensure_ascii=False) + "\n```\n\n"
+        body, _ = report.body_html(chart + ed, BRAND)
+        self.assertIn('"figure": "图 1"', body)
+        self.assertIn('<span class="fig-no">图 2</span>来源：日志', body)
+        self.assertIn('data-mq-editorial="1"', body)
+        with self.assertRaises(SystemExit):
+            report.body_html("```editorial\n{\"kind\": \"compare\"}\n```\n", BRAND)
+
+    def test_deck_slide_checks_and_copy(self):
+        bad = {"slides": [{"type": "editorial", **self.COMPARE, "items": [{"name": "a", "value": -1}, {"name": "b", "value": 1}]}]}
+        with self.assertRaises(SystemExit):
+            mq.check_deck(bad)
+        mq.check_deck({"slides": [{"type": "editorial", **self.COMPARE}]})
+        c = copy_lint.read_deck({"slides": [{"type": "editorial", **self.COMPARE, "source": "日志"}]})
+        for t in ("+42%", "迁移后查询变快", "迁移前", "来源：日志"):
+            self.assertIn(t, c.text)
+        md = copy_lint.read_md("```editorial\n" + json.dumps(self.COMPARE, ensure_ascii=False) + "\n```\n")
+        self.assertIn("迁移后查询变快", md.text)
 
 
 class RenderFence(unittest.TestCase):
