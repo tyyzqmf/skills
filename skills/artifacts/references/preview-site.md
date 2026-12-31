@@ -150,10 +150,11 @@ function frameCover(cover, fr) {
 
 One shared password and a signed cookie, no user table (`web/auth.mjs`):
 
-- The server holds only a scrypt hash (`scrypt:<saltHex>:<hashHex>`), passed in an environment variable. The cookie value is `<expiry>.<hmac>`, keyed by an HMAC of that hash, so changing the password logs everyone out and no second secret is stored.
+- The server holds only a scrypt hash (`scrypt:<saltHex>:<hashHex>`), passed in an environment variable. The cookie value is `<expiry>.<hmac>`, keyed by `SESSION_KEY`, 32 random bytes set with every new password, so changing the password logs everyone out. Never derive the key from the hash: then the hash itself is a login, and it shows up wherever the hash does (a deploy command line in `ps`).
 - A wrong password waits 1 s before the answer. 10 failures from one IP in 15 minutes get a 429; past 100 failures across all clients, every wrong answer waits 5 s. The counts live in memory, per function instance.
 - The IP is the last `X-Forwarded-For` hop (`clientIp`): the endpoint in front adds it, and earlier hops are whatever the client sent. Taking the first hop lets a client pick a new IP for every guess.
 - The `next` parameter after login resolves to a same-origin path only (`safeNext`).
+- Knowledge-base crawlers (AWS Quick, Bedrock Knowledge Bases) can't fill a password-only form: their Form auth needs a user name field. Accept `Authorization: Basic` with a fixed user name and the same password, on the same failure budget, remember a header that passed for a few minutes so a crawl doesn't run scrypt per request, and never send browsers a Basic challenge (they'd show the native dialog instead of the login page). Crawlers don't scroll, so a list that loads more on scroll needs a `/sitemap.xml` of every file. Content the owner keeps from AI has to be filtered on every route a Basic client reaches, not only left out of the sitemap, together with the files its page loads; mark it somewhere a regenerated description can't overwrite (a note or the path, not model-written tags).
 - The person who chooses the password types it in: at least 12 characters, entered at the deploy prompt in a terminal or passed as `--password-file <file>`, never as an argument or in a chat message.
 
 ## Hosting on AWS

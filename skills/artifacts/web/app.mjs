@@ -1,10 +1,13 @@
 // Request routing. No AWS SDK here: S3 access goes through the injected `store` (see store.mjs).
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { READ_MAX, refsIn } from '../lib/page-refs.mjs';
 import { mergeIndexes, search } from '../lib/search.mjs';
 import { clearCookie, COOKIE, parseCookies, parseSessionKey, safeNext, sessionCookie, signSession, verifyPassword, verifySession } from './auth.mjs';
 import { listPage, loginPage, markdownPage, notFoundPage, viewPage } from './pages.mjs';
-import { contentType, isActive, isMarkdown, isVideo, LARGE_BYTES, RENDER_MAX, safeKey, SANDBOX_CSP } from './util.mjs';
+import { contentType, esc, fileUrl, isActive, isMarkdown, isVideo, LARGE_BYTES, RENDER_MAX, safeKey, SANDBOX_CSP } from './util.mjs';
 
 const PRESIGN_SECONDS = 300;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -14,6 +17,20 @@ const LOGIN_MAX_FAILURES = 10;
 const LOGIN_MAX_FAILURES_TOTAL = 100;
 const ATTEMPTS_MAX = 10_000;
 const OVERFLOW = '*overflow*';
+
+// Basic auth, for web crawlers (AWS Quick's and Bedrock Knowledge Bases' BASIC_AUTH send it on every request): this
+// user name and the site's password. Browsers never get a Basic challenge, so they keep the login page.
+export const BASIC_USER = 'mingfeiq';
+// Crawlers that get a 401 Basic challenge instead of the redirect to /login, in case one waits to be asked.
+const CRAWLER_UA = /amazon-Quick-on-behalf-of-|bedrockbot/i;
+// A header that passed is remembered this long, so a crawl doesn't run scrypt on every request.
+const BASIC_REMEMBER_MS = 10 * 60 * 1000;
+const BASIC_REMEMBER_MAX = 100;
+// Marks an entry no AI may read (noAi): in its note (`artifacts note <file> 禁止AI读取`, kept across versions), its tags,
+// or `禁止AI` in its path. Such an entry and the files its page loads never reach a Basic client.
+export const NO_AI_TAG = '禁止AI读取';
+const SITEMAP_MAX = 50_000; // URLs one sitemap may hold
+const NOAI_PAGES_MAX = 200; // pages read to find what noAi pages load, iframes included
 
 // The app's own pages: inline script and style only, previews in same-origin (sandboxed) iframes. Videos, and files
 // over LARGE_BYTES, are 302s to presigned S3 URLs, so media, frames and images may also come from S3.
@@ -41,6 +58,12 @@ for (const dir of ['', 'fonts/']) {
     if (type) STATIC.set(`/static/${dir}${name}`, { type, body: readFileSync(new URL(`./static/${dir}${name}`, import.meta.url)) });
   }
 }
+
+// Not the tags alone: a new version's description rewrites them.
+const noAi = (e) => String(e.note ?? '').includes(NO_AI_TAG) || (Array.isArray(e.tags) && e.tags.includes(NO_AI_TAG)) || e.path.includes('禁止AI');
+
+/** What a crawler may not have can't be worked out; it gets a 503 until that changes. */
+class NoAiUnknown extends Error {}
 
 /** A store error meaning the object or version does not exist. */
 export class NotFound extends Error {}
@@ -95,6 +118,133 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   // client ip -> {count, since}: login attempts in the current window. In memory, so per Lambda instance.
   const attempts = new Map();
   let total = 0; // sum of attempts' counts
+  const basicOk = new Map(); // sha256 of an Authorization header that passed -> until when it counts
+  const basicChecking = new Map(); // sha256 of a header being checked -> Promise of {passed} or {retry}
+  const shownBy = new Map(); // `${key} ${versionId}` of a page version -> the absolute paths it loads
+
+  /**
+   * Which entries a Basic client may not have: noAi ones, and every file a noAi page loads (each is an entry of its
+   * own, unmarked), in any of its versions, and what those load in turn (a page in an iframe). Each page version is
+   * read from the store once. When that can't be worked out (over NOAI_PAGES_MAX pages, or a version over READ_MAX),
+   * it throws NoAiUnknown and crawlers get a 503: nothing, rather than something that should stay hidden.
+   */
+  async function noAiFilter(list) {
+    const byPath = new Map(list.map((e) => [`${e.machine} ${e.path}`, e]));
+    const hidden = new Set();
+    const queue = list.filter(noAi);
+    for (const e of queue) hidden.add(`${e.machine} ${e.path}`);
+    let pages = 0;
+    for (const e of queue) {
+      if (e.type !== 'html' && e.type !== 'md') continue;
+      if (++pages > NOAI_PAGES_MAX) throw new NoAiUnknown(`over ${NOAI_PAGES_MAX} pages to read`);
+      for (const p of await pageLoads(e)) {
+        const id = `${e.machine} ${p}`;
+        if (hidden.has(id)) continue;
+        hidden.add(id);
+        if (byPath.has(id)) queue.push(byPath.get(id));
+      }
+    }
+    return (e) => hidden.has(`${e.machine} ${e.path}`);
+  }
+
+  /** The absolute paths page e loads in any of its versions (refsIn, as the watcher reads them). */
+  async function pageLoads(e) {
+    const out = new Set();
+    for (const { versionId, size } of await store.versions(e.key)) {
+      if (size > READ_MAX) throw new NoAiUnknown(`${e.key} ${versionId} is over ${READ_MAX} bytes`);
+      const id = `${e.key} ${versionId}`;
+      if (!shownBy.has(id)) shownBy.set(id, await versionLoads(e, versionId));
+      for (const p of shownBy.get(id)) out.add(p);
+    }
+    return out;
+  }
+
+  async function versionLoads(e, versionId) {
+    let text;
+    try {
+      text = await streamToString((await store.get(e.key, versionId)).body);
+    } catch (err) {
+      if (err instanceof NotFound) return []; // expired meanwhile
+      throw err;
+    }
+    const out = [];
+    for (const r of refsIn(text, e.type)) {
+      try {
+        out.push(posix.resolve(posix.dirname(e.path), decodeURIComponent(r.replace(/[?#].*$/, ''))));
+      } catch {
+        // a malformed %-escape: not a path
+      }
+    }
+    return out;
+  }
+
+  const forget = (ip, a) => {
+    if (attempts.get(ip) !== a) return; // already expired by another request
+    attempts.delete(ip);
+    total -= a.count;
+  };
+  /**
+   * One password attempt from req's client, on the budget the login form and Basic auth share. {retry: seconds} when
+   * the client is locked out, else {ok(), undo(), fail()}: ok clears the client's failures, undo takes back only this
+   * attempt, fail waits out the slowdown.
+   */
+  function attempt(req) {
+    const t = now();
+    for (const [ip, a] of attempts) if (t - a.since >= LOGIN_WINDOW_MS) forget(ip, a);
+    // When ATTEMPTS_MAX addresses are tracked, new ones share one overflow bucket, so memory stays bounded and they
+    // still get locked out together (fail closed). Entries only leave when their window ends.
+    let ip = clientIp(req);
+    if (!attempts.has(ip) && attempts.size >= ATTEMPTS_MAX) ip = OVERFLOW;
+    let a = attempts.get(ip);
+    if (a && a.count >= LOGIN_MAX_FAILURES) return { retry: Math.ceil((a.since + LOGIN_WINDOW_MS - t) / 1000) };
+    const busy = total >= LOGIN_MAX_FAILURES_TOTAL;
+    if (!a) attempts.set(ip, (a = { count: 0, since: t }));
+    // Counted before the check, so parallel guesses cannot all slip in before the first one fails.
+    a.count++;
+    total++;
+    return {
+      ok: () => forget(ip, a),
+      undo: () => {
+        if (attempts.get(ip) !== a) return;
+        a.count--;
+        total--;
+        if (!a.count) attempts.delete(ip);
+      },
+      fail: () => new Promise((r) => setTimeout(r, busy ? failDelayMs * 5 : failDelayMs)),
+    };
+  }
+
+  /** Whether req's `Authorization: Basic` header passes; when it doesn't, the 401 or 429 has been sent. */
+  async function basicAuth(req, res, header) {
+    const id = createHash('sha256').update(header).digest('hex');
+    if ((basicOk.get(id) ?? 0) > now()) return true;
+    // Requests with the same header while it is being checked wait for that check: a crawl opens many at once, and
+    // each would otherwise spend an attempt and lock the crawler out of a new instance.
+    if (!basicChecking.has(id)) basicChecking.set(id, checkBasic(req, header, id).finally(() => basicChecking.delete(id)));
+    const r = await basicChecking.get(id);
+    if (r.passed) return true;
+    if (r.retry) send(res, 429, 'Too Many Requests', { 'Retry-After': String(r.retry) });
+    else send(res, 401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="artifacts", charset="UTF-8"' });
+    return false;
+  }
+
+  async function checkBasic(req, header, id) {
+    const a = attempt(req);
+    if (a.retry) return { retry: a.retry };
+    const raw = Buffer.from(header.slice('Basic '.length).trim(), 'base64').toString('utf8');
+    const colon = raw.indexOf(':');
+    const passed = (await verifyPassword(colon < 0 ? '' : raw.slice(colon + 1), passwordHash)) && raw.slice(0, colon) === BASIC_USER;
+    if (!passed) {
+      await a.fail();
+      return { passed };
+    }
+    // Only this attempt is taken back: crawlers may share an address with someone guessing, whose failures stay.
+    a.undo();
+    if (basicOk.size >= BASIC_REMEMBER_MAX) basicOk.clear(); // bounded: forgetting only costs a scrypt
+    for (const [k, until] of basicOk) if (until <= now()) basicOk.delete(k);
+    basicOk.set(id, now() + BASIC_REMEMBER_MS);
+    return { passed };
+  }
 
   async function entries() {
     return mergeIndexes(await store.indexes());
@@ -105,39 +255,20 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     if (req.method !== 'POST') return send(res, 405, 'Method Not Allowed', { Allow: 'GET, POST' });
     const form = new URLSearchParams(await readBody(req));
     const next = safeNext(form.get('next'));
-    const t = now();
-    const forget = (ip, a) => {
-      if (attempts.get(ip) !== a) return; // already expired by another request
-      attempts.delete(ip);
-      total -= a.count;
-    };
-    for (const [ip, a] of attempts) if (t - a.since >= LOGIN_WINDOW_MS) forget(ip, a);
-    // When ATTEMPTS_MAX addresses are tracked, new ones share one overflow bucket, so memory stays bounded and they
-    // still get locked out together (fail closed). Entries only leave when their window ends.
-    let ip = clientIp(req);
-    if (!attempts.has(ip) && attempts.size >= ATTEMPTS_MAX) ip = OVERFLOW;
-    let a = attempts.get(ip);
-    if (a && a.count >= LOGIN_MAX_FAILURES) {
-      const retry = Math.ceil((a.since + LOGIN_WINDOW_MS - t) / 1000);
-      return html(res, 429, loginPage({ error: '失败次数太多，请 15 分钟后再试', next }), { 'Retry-After': String(retry) });
-    }
-    const busy = total >= LOGIN_MAX_FAILURES_TOTAL;
-    if (!a) attempts.set(ip, (a = { count: 0, since: t }));
-    // Counted before the check, so parallel guesses cannot all slip in before the first one fails.
-    a.count++;
-    total++;
+    const a = attempt(req);
+    if (a.retry) return html(res, 429, loginPage({ error: '失败次数太多，请 15 分钟后再试', next }), { 'Retry-After': String(a.retry) });
     if (!(await verifyPassword(form.get('password') ?? '', passwordHash))) {
-      await new Promise((r) => setTimeout(r, busy ? failDelayMs * 5 : failDelayMs));
+      await a.fail();
       return html(res, 401, loginPage({ error: '密码不对', next }));
     }
-    forget(ip, a);
+    a.ok();
     return send(res, 303, '', { Location: next, 'Set-Cookie': sessionCookie(signSession(key, now())) });
   }
 
-  async function apiSearch(res, url) {
+  async function apiSearch(res, url, list) {
     const p = url.searchParams;
     const int = (name, dflt, max) => Math.min(max, Math.max(0, Number.parseInt(p.get(name) ?? '', 10) || dflt));
-    const result = search(await entries(), {
+    const result = search(await list(), {
       q: p.get('q') ?? '',
       machine: p.get('machine') ?? '',
       project: p.get('project') ?? '',
@@ -148,9 +279,9 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     return json(res, 200, result);
   }
 
-  async function view(res, url, tail) {
+  async function view(res, url, tail, list) {
     const k = safeKey(tail, ['files/']);
-    const entry = k && (await entries()).find((e) => e.key === k);
+    const entry = k && (await list()).find((e) => e.key === k);
     if (!entry) return html(res, 404, notFoundPage('这个产物不在归档里'));
     const versions = await store.versions(k);
     const v = url.searchParams.get('v') || null;
@@ -182,9 +313,15 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     });
   }
 
-  async function file(req, res, url, tail) {
+  async function file(req, res, url, tail, crawler) {
     const k = safeKey(tail);
     if (!k) return send(res, 404, 'Not Found');
+    // previews/<machine><path>.pdf and .jpg belong to files/<machine><path>
+    const all = crawler && (await entries());
+    const kept = all && (await noAiFilter(all));
+    if (crawler && all.some((e) => kept(e) && (k === e.key || k.startsWith(`previews/${e.key.slice('files/'.length)}.`)))) {
+      return send(res, 404, 'Not Found');
+    }
     const v = url.searchParams.get('v') || null;
     const type = contentType(k);
     try {
@@ -218,6 +355,24 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     }
   }
 
+  /** Every entry's current file, for crawlers: the list page shows 48 and loads the rest as it scrolls. */
+  async function sitemap(req, res, list) {
+    // The first X-Forwarded-Host hop, else Host; only a plain host name and port.
+    const host = [req.headers['x-forwarded-host']?.split(',')[0].trim(), req.headers.host].find((h) => /^[a-z0-9.-]+(?::\d+)?$/i.test(h ?? ''));
+    if (!host) return send(res, 400, 'Bad Request');
+    const origin = `https://${host}`;
+    const all = await list();
+    const kept = await noAiFilter(all);
+    const urls = all
+      .filter((e) => !kept(e))
+      .sort((a, b) => String(b.uploaded ?? '').localeCompare(String(a.uploaded ?? '')))
+      .slice(0, SITEMAP_MAX)
+      .map((e) => `<url><loc>${esc(origin + fileUrl(e.key))}</loc>${e.uploaded ? `<lastmod>${esc(e.uploaded)}</lastmod>` : ''}</url>`);
+    return send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>\n`, {
+      'Content-Type': 'application/xml; charset=utf-8',
+    });
+  }
+
   async function route(req, res) {
     const url = new URL(req.url, 'http://local');
     const path = url.pathname;
@@ -233,17 +388,34 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     if (path === '/login') return login(req, res, url);
     if (path === '/logout' && req.method === 'POST') return send(res, 303, '', { Location: '/login', 'Set-Cookie': clearCookie });
 
+    // A Basic client (a crawler) sees everything but noAi entries and what their pages load; a signed-in browser sees all.
+    let crawler = false;
     if (!verifySession(key, parseCookies(req.headers.cookie)[COOKIE], now())) {
-      if (path.startsWith('/api/')) return json(res, 401, { error: 'unauthorized' });
-      return send(res, 302, '', { Location: `/login?next=${encodeURIComponent(path + url.search)}` });
+      const auth = req.headers.authorization ?? '';
+      if (/^Basic /i.test(auth)) {
+        if (!(await basicAuth(req, res, auth))) return;
+        crawler = true;
+      } else if (CRAWLER_UA.test(req.headers['user-agent'] ?? '')) {
+        return send(res, 401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="artifacts", charset="UTF-8"' });
+      } else {
+        if (path.startsWith('/api/')) return json(res, 401, { error: 'unauthorized' });
+        return send(res, 302, '', { Location: `/login?next=${encodeURIComponent(path + url.search)}` });
+      }
     }
+    const list = async () => {
+      const all = await entries();
+      if (!crawler) return all;
+      const kept = await noAiFilter(all);
+      return all.filter((e) => !kept(e));
+    };
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method Not Allowed', { Allow: 'GET, HEAD' });
-    if (path === '/') return html(res, 200, listPage({ machines: new Set((await entries()).map((e) => e.machine)).size }));
-    if (path === '/api/search') return apiSearch(res, url);
+    if (path === '/') return html(res, 200, listPage({ machines: new Set((await list()).map((e) => e.machine)).size }));
+    if (path === '/api/search') return apiSearch(res, url, list);
+    if (path === '/sitemap.xml') return sitemap(req, res, list);
     // url.pathname is still percent-encoded (and dot segments are resolved), so safeKey decodes exactly once.
-    if (path.startsWith('/view/')) return view(res, url, path.slice('/view/'.length));
-    if (path.startsWith('/files/')) return file(req, res, url, path.slice('/files/'.length));
+    if (path.startsWith('/view/')) return view(res, url, path.slice('/view/'.length), list);
+    if (path.startsWith('/files/')) return file(req, res, url, path.slice('/files/'.length), crawler);
     return send(res, 404, 'Not Found');
   }
 
@@ -253,6 +425,7 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     } catch (err) {
       console.error('%s %s failed:', req.method, req.url, err); // the url as an argument: a % in it isn't a format code
       if (res.headersSent) res.destroy(err);
+      else if (err instanceof NoAiUnknown) send(res, 503, 'Service Unavailable');
       else if (err.status === 413) send(res, 413, 'Payload Too Large');
       else send(res, 500, 'Internal Server Error');
     }
