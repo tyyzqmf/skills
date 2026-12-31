@@ -339,6 +339,11 @@ def s_chart(deck, d, idx):
         for ser in spec["series"]:
             cd.add_series(ser["name"], ser["values"])
         kind = NATIVE[d["chart"]]
+        multi = len(spec["series"]) > 1
+        if kind == XL_CHART_TYPE.AREA and multi:  # opaque fills would hide each other: stack them, as the shadcn chart does
+            kind = XL_CHART_TYPE.AREA_STACKED
+        elif kind == XL_CHART_TYPE.RADAR and not multi:  # one series gets a solid fill; several stay lines only
+            kind = XL_CHART_TYPE.RADAR_FILLED
         gf = s.shapes.add_chart(kind, Inches(MX), Inches(y0 + 0.1), Inches(cw), Inches(ch_h), cd)
         hi = spec.get("highlight")
         style_chart(gf.chart, th, kind, len(spec["series"]), len(spec["categories"]) - 1 if hi == "last" else hi)
@@ -391,7 +396,7 @@ def style_chart(chart, th, kind, n_series, highlight):
             if single:
                 pt = ser.points[highlight]
                 pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(th["primary"])
-    if kind == XL_CHART_TYPE.RADAR:
+    if kind in (XL_CHART_TYPE.RADAR, XL_CHART_TYPE.RADAR_FILLED):
         return
     va, ca = chart.value_axis, chart.category_axis
     va.has_major_gridlines = True
