@@ -1,14 +1,11 @@
 {
   "$meta": {
     "theme": "墨绿 C 黛 Dai Ink",
-    "note": "Overrides merged over tokens.json when MQ_THEME=ink-dai. Outputs go to variants/ink-dai/."
+    "note": "Overrides merged over tokens.json when MQ_THEME=ink-dai. Outputs go to variants/ink-dai/. v2 (2026-12-31): a variant swaps only the signature colour; neutrals, tiles and the other chart colours are the default ones."
   },
   "color": {
     "brand": {
-      "primary": "#233D31",
-      "primary-text": "#233D31",
-      "secondary": "#8A9A5B",
-      "accent": "#B5573B"
+      "primary": "#233D31"
     },
     "primary-scale": {
       "50": "#F0F1F1",
@@ -23,37 +20,18 @@
       "900": "#0D1713"
     },
     "light": {
-      "bg": "#F8F8F8",
-      "surface": "#FFFFFF",
-      "border": "#DFE2E0",
-      "fg": "#1A1E1B",
-      "muted": "#657269",
-      "primary": "#233D31",
-      "tint": "#E9ECEA"
+      "primary": "#233D31"
     },
     "dark": {
-      "bg": "#101311",
-      "surface": "#1B201D",
-      "border": "#353B37",
-      "fg": "#EDEEED",
-      "muted": "#949E97",
-      "primary": "#4F9A78",
-      "primary-text": "#4F9A78",
-      "tint": "#141C18"
+      "primary": "#4F9A78"
     },
     "chart": [
       "#233D31",
-      "#8A9A5B",
-      "#B5573B",
-      "#5E7F94",
-      "#D2A555",
-      "#938F86"
-    ],
-    "semantic": {
-      "success": "#233D31",
-      "warning": "#C98A1E",
-      "danger": "#C4472D",
-      "info": "#5E7F94"
-    }
+      "#33589E",
+      "#A8503A",
+      "#6B5320",
+      "#5E46A6",
+      "#5E6863"
+    ]
   }
 }
