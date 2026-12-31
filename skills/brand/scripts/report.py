@@ -6,6 +6,9 @@ Used through `mq.py report`. Front matter (optional, between --- lines at the to
   footer: short title for the running footer (defaults to title)
   toc: true                             web version only: a numbered contents list on the left of wide
                                         screens (default false; the PDF never has one)
+  web: site                             web version only: a site with a left menu, one # chapter per screen
+                                        and its ## sections listed under it (default page: one long page;
+                                        the brand guidelines use site)
 
 Markdown extras:
   # Heading                              numbered section (01, 02 ...; new page in PDF)
@@ -51,6 +54,8 @@ from brandlib import BRAND, load_tokens, logo_dir, token_placeholders, width
 from htmlkit import chart_slot, check_overflow, fence, hl, launch, page, strip_hl, wait_for_charts
 
 REPORT_CSS = BRAND / "templates" / "report" / "report.css"
+SITE_CSS = BRAND / "templates" / "report" / "site.css"
+SITE_JS = BRAND / "templates" / "report" / "site.js"
 COVER_TILE_MM = 210 / 8  # one tile of the cover's field: four of them fill half the page width
 TITLE_WIDTH = 56  # a chart figure's title on one line: about 28 Chinese characters fit the PDF column and the web card
 
@@ -243,8 +248,12 @@ def cover_html(meta: dict, mode: str, web: bool = False) -> str:
     )
 
 
-def web_page(meta: dict, body: str, cover: str, charts: bool) -> str:
-    """Self-contained web version: cover hero, sticky header, readable column, footer."""
+def web_page(meta: dict, body: str, cover: str, charts: bool, pdf: str | None = None) -> str:
+    """Self-contained web version: cover hero, sticky header, readable column, footer.
+
+    With `web: site` it is a site instead (site_page); `pdf` is the PDF built next to it, linked from the menu."""
+    if web_mode(meta) == "site":
+        return site_page(meta, body, charts, pdf)
     title = meta.get("title", "Untitled")
     header = (f'<header class="web-header"><img src="{(logo_dir() / "logo.svg").as_uri()}" alt="MingfeiQ">'
               f'<span>{html.escape(meta.get("kicker", ""))}</span></header>')
@@ -270,6 +279,69 @@ TOC_SCRIPT = """<script>
   links.forEach((_, id) => { const h = document.getElementById(id); if (h) seen.observe(h); });
 })();
 </script>"""
+
+
+def web_mode(meta: dict) -> str:
+    mode = meta.get("web", "page")
+    if mode not in ("page", "site"):
+        raise SystemExit(f"front matter web: write page or site; got {mode!r}")
+    return mode
+
+
+def _plain_text(s: str) -> str:
+    return re.sub(r"<[^>]+>", "", s).strip()
+
+
+def site_page(meta: dict, body: str, charts: bool, pdf: str | None) -> str:
+    """The web version as a site: a fixed left menu, one # chapter on screen at a time.
+
+    The menu has two left edges only: numbers, the logo, the kicker and the PDF link start on one; chapter
+    and section names on the other. In a chapter each ## section puts its heading in the left third and
+    its text in the right two thirds, while blocks (div, figure) run across both. #chapter or
+    #chapter-section in the address opens that place."""
+    title = meta.get("title", "Untitled")
+    parts = re.split(r"<h1(?:\s[^>]*)?>(.*?)</h1>", body, flags=re.S)
+    if len(parts) < 3:
+        raise SystemExit("front matter web: site, but the report has no # chapters to show")
+    if parts[0].strip():
+        raise SystemExit("front matter web: site: put everything under a # chapter; text before the first # has no page")
+    chapters = []
+    for n, (head, chunk) in enumerate(zip(parts[1::2], parts[2::2]), 1):
+        lead = ""
+        m = re.match(r'\s*<p class="lead">(.*?)</p>', chunk, flags=re.S)
+        if m:
+            lead, chunk = m.group(1), chunk[m.end():]
+        bits = re.split(r"<h2(?:\s[^>]*)?>(.*?)</h2>", chunk, flags=re.S)
+        secs = [(f"c{n}-{i}", h, c) for i, (h, c) in enumerate(zip(bits[1::2], bits[2::2]), 1)]
+        chapters.append((f"c{n}", head, lead, bits[0], secs))
+    total = len(chapters)
+    menu, pages = [], []
+    for k, (cid, head, lead, intro, secs) in enumerate(chapters, 1):
+        subs = "".join(f'<a href="#{sid}">{_plain_text(h)}</a>' for sid, h, _ in secs)
+        menu.append(f'<div class="grp" data-page="{cid}"><a class="pg" href="#{cid}"><span class="n">{k:02d}</span>'
+                    f'<span class="t">{_plain_text(head)}</span></a><div class="subs">{subs}</div></div>')
+        art = f'<div class="hero-art">{motif.svg("field", 60, "tr", cls="art")}</div>' if k == 1 else ""
+        prev_, next_ = (chapters[k - 2] if k > 1 else None), (chapters[k] if k < total else None)
+        pn = "".join(
+            f'<a class="{cls}" href="#{c[0]}"><small>{label}</small><b>{_plain_text(c[1])}</b></a>' if c else "<span></span>"
+            for cls, label, c in (("prev", "上一章", prev_), ("next", "下一章", next_)))
+        pages.append(
+            f'<article class="pg-body" id="{cid}"><header class="ph{" home" if k == 1 else ""}">{art}'
+            f'<p class="eyebrow">{k:02d} / {total:02d}</p><h1>{head}</h1>'
+            + (f'<p class="lede">{lead}</p>' if lead else "") + "</header>"
+            + (f'<div class="intro">{intro}</div>' if intro.strip() else "")
+            + "".join(f'<section class="sec" id="{sid}"><h2>{h}</h2>{c}</section>' for sid, h, c in secs)
+            + f'<nav class="pn" aria-label="翻页">{pn}</nav></article>')
+    logo = (logo_dir() / "logo.svg").as_uri()
+    foot = f'<div class="side-foot"><a href="{html.escape(pdf)}">下载 PDF</a></div>' if pdf else ""
+    side = (f'<aside class="side"><a class="brand" href="#c1"><img src="{logo}" alt="MingfeiQ"></a>'
+            f'<p class="ver">{html.escape(meta.get("kicker", ""))}</p>'
+            f'<nav class="menu" aria-label="章节">{"".join(menu)}</nav>{foot}</aside>')
+    bar = (f'<div class="topbar"><button class="menu-btn" type="button" aria-expanded="false">菜单</button>'
+           f'<img src="{logo}" alt="MingfeiQ"></div>')
+    script = f"<script>{SITE_JS.read_text(encoding='utf-8')}</script>"
+    return page(title, f'{bar}{side}<main class="content">{"".join(pages)}</main>{script}', [REPORT_CSS, SITE_CSS],
+                inline=True, charts=charts, body_attrs='class="mq-web mq-site"', description=meta.get("subtitle", ""))
 
 
 def wants_toc(meta: dict) -> bool:
@@ -317,14 +389,15 @@ def header_footer(meta: dict) -> tuple[str, str]:
 
 def build(md_path: Path, out_base: Path, formats: set[str], cover: str = "light") -> list[Path]:
     meta, md_src = parse_front_matter(token_placeholders(md_path.read_text(encoding="utf-8")))
-    wants_toc(meta)  # a bad value stops a PDF-only build too
+    wants_toc(meta), web_mode(meta)  # a bad value stops a PDF-only build too
     body, charts = body_html(md_src, md_path.parent)
     images = linked_files(body)  # the only local files the rendered pages may load, besides the skill's
     out_base.parent.mkdir(parents=True, exist_ok=True)
     written = []
     if "html" in formats:
         p = Path(f"{out_base}.html")
-        p.write_text(web_page(meta, body, cover, charts), encoding="utf-8")
+        pdf = f"{out_base.name}.pdf" if "pdf" in formats else None
+        p.write_text(web_page(meta, body, cover, charts, pdf), encoding="utf-8")
         try:
             _check_web(p)
         except BaseException:

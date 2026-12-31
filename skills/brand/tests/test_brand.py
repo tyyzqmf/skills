@@ -570,6 +570,64 @@ class Tokens(unittest.TestCase):
                     self.assertGreaterEqual(brandlib.contrast(c[mode][key], c[mode][bg]), 4.5, (mode, key, bg))
 
 
+class Site(unittest.TestCase):
+    """web: site, the guidelines' web version (guidelines.md front matter)."""
+    SRC = ("---\ntitle: 规范\nkicker: v9\nweb: site\n---\n\n# 甲章\n\n<p class=\"lead\">导语</p>\n\n## 一节\n\n正文\n\n"
+           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n# 乙章\n\n## 三节\n\n正文\n")
+
+    def test_chapters_become_pages_and_sections_menu_links(self):
+        import report
+
+        meta, src = report.parse_front_matter(self.SRC)
+        body, charts = report.body_html(src, BRAND)
+        out = report.web_page(meta, body, "light", charts, pdf="g.pdf")
+        self.assertEqual(out.count('class="grp"'), 2)
+        self.assertEqual(out.count('<article class="pg-body"'), 2)
+        for sid in ("c1-1", "c1-2", "c2-1"):
+            self.assertIn(f'<section class="sec" id="{sid}">', out)
+            self.assertIn(f'<a href="#{sid}">', out)
+        self.assertIn('<p class="lede">导语</p>', out)
+        self.assertIn('<a href="g.pdf">下载 PDF</a>', out)
+        self.assertNotIn("下载 PDF", report.web_page(meta, body, "light", charts))
+
+    def test_bad_web_value_and_text_before_the_first_chapter_stop(self):
+        import report
+
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "pages"}, "<h1>a</h1>", "none", False)
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "site"}, "<p>x</p><h1>a</h1>", "none", False)
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "site"}, "<p>no chapters</p>", "none", False)
+
+    def test_menu_has_two_left_edges_and_chapters_open_from_the_address(self):
+        import report
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "g.md"
+            src.write_text(self.SRC, encoding="utf-8")
+            report.build(src, Path(td) / "g", {"html"})
+            with sync_playwright() as pw:
+                browser = htmlkit.launch(pw)
+                pg = browser.new_page(viewport={"width": 1280, "height": 800})
+                pg.goto((Path(td) / "g.html").as_uri() + "#c2-1")
+                pg.wait_for_timeout(200)
+                self.assertEqual(pg.evaluate("document.querySelector('.pg-body.on').id"), "c2")
+                edges = pg.evaluate("""() => [...document.querySelectorAll(
+                    '.side .brand img, .side .ver, .pg .n, .pg .t, .grp.on .subs a, .side-foot a')].map(e => {
+                    const r = document.createRange(); r.selectNodeContents(e);
+                    return Math.round((e.tagName === 'IMG' ? e : r).getBoundingClientRect().left); })""")
+                self.assertEqual(len(set(edges)), 2, edges)
+                pg.set_viewport_size({"width": 390, "height": 800})
+                pg.click(".menu-btn")
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "true")
+                pg.click('.pg[href="#c1"]')
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
+                browser.close()
+
+
 class RenderFence(unittest.TestCase):
     def test_only_data_the_skill_and_the_linked_files_load(self):
         with tempfile.TemporaryDirectory() as td:

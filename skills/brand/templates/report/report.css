@@ -248,6 +248,8 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
   .mq-web .dont > div span { font-size: 12px; padding: 4px 8px; left: 8px; bottom: 8px; }
   .mq-web .dont > div { height: 96px; }
   .mq-web .dont > div img { height: 22px; }
+  .mq-web .dont.blocks > div img { height: 56px; }  /* after the line above, which would shrink the blocks too */
+  .mq-web .dont .crop img { height: 180px; }
   .mq-web .layouts b { font-size: 15px; padding: 10px 12px 0; }
   .mq-web .layouts span { font-size: 13px; padding: 6px 12px 12px; }
   .mq-web .layouts img { height: 120px; }
