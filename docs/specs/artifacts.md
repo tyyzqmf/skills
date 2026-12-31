@@ -215,7 +215,7 @@ pdf 和 office 的封面由 watcher 生成：`pdftoppm`（poppler，Linux 装 `p
   - 密码错了固定等 1 秒再回答。同一个 IP 15 分钟内错 10 次以后返回 429。
   - 登录后跳回的 `next` 只能是本站路径。
 - 爬虫登录（2026-12-31）：知识库的网页爬虫（AWS Quick、Bedrock Knowledge Bases 的 `BASIC_AUTH`）在每个请求里带 `Authorization: Basic`。用户名固定是 `mingfeiq`，密码就是网站密码。和登录页共用错误次数限制（错 10 次锁 15 分钟），通过的请求头在同一个 Lambda 实例里记 10 分钟，所以爬几千个文件不会每次都跑 scrypt。浏览器不会收到 Basic 质询，没登录照样跳到 `/login`；User-Agent 是 `amazon-Quick-on-behalf-of-…` 或 `bedrockbot` 的请求没带凭据时返回 401 和 `WWW-Authenticate: Basic`。原先只认表单登录和 cookie，Quick 的爬虫每次都被跳到登录页，一个文件也拿不到；登录页只有密码框，也配不了要填用户名框 XPath 的 Form 认证。
-  - 标签里有 `禁止AI读取` 的条目，Basic 请求一律看不到：列表和搜索里没有，`/view`、`/files`（连同它的 PDF 预览和封面）都是 404，sitemap 里也没有。登录的浏览器照常能看。
+  - 标签里有 `禁止AI读取` 的条目，连同和它在同一个文件夹或下层文件夹里的条目，Basic 请求一律看不到：列表和搜索里没有，`/view`、`/files`（连同 PDF 预览和封面）都是 404，sitemap 里也没有。同文件夹一起藏，是因为网页加载的图片各是一个没打标签的条目，通常就放在网页旁边；文件夹只有一两层深（`/tmp/`、`/home/u/`）时只藏它自己。登录的浏览器照常能看。
 - `GET /sitemap.xml`：每个条目当前版本原文件的绝对地址（`https://<host>/files/<key>`）和 `lastmod`（上传时间），新的在前，最多 5 万条，不含 `禁止AI读取` 的条目。列表页一次只拉 48 条、往下滚才加载更多，爬虫不会滚动，没有它只能发现 48 个文件；Quick 的爬虫会自动查种子地址下的 `sitemap.xml`。
 - 产物内容不可信，因为 `/tmp` 里可能有下载来的文件，所以产物里的脚本不能以本站身份运行。
   - html、htm、svg 和渲染后的 md 都带 `Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms allow-modals`，预览 iframe 也加 `sandbox`。

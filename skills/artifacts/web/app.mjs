@@ -57,6 +57,16 @@ for (const dir of ['', 'fonts/']) {
 
 const noAi = (e) => Array.isArray(e.tags) && e.tags.includes(NO_AI_TAG);
 
+/**
+ * Which entries a Basic client may not have: those tagged NO_AI_TAG, and every entry in a tagged entry's folder or
+ * below, since that is where the images a tagged page loads sit (each is an entry of its own, untagged). Not for a
+ * folder only one or two levels deep (/tmp, /home/u): a note dropped there mustn't hide everything else.
+ */
+function noAiFilter(list) {
+  const dirs = list.filter(noAi).map((e) => [e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]).filter(([, d]) => d.split('/').length > 4);
+  return (e) => noAi(e) || dirs.some(([m, d]) => e.machine === m && e.path.startsWith(d));
+}
+
 /** A store error meaning the object or version does not exist. */
 export class NotFound extends Error {}
 
@@ -234,7 +244,9 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     const k = safeKey(tail);
     if (!k) return send(res, 404, 'Not Found');
     // previews/<machine><path>.pdf and .jpg belong to files/<machine><path>
-    if (crawler && (await entries()).some((e) => noAi(e) && (k === e.key || k.startsWith(`previews/${e.key.slice('files/'.length)}.`)))) {
+    const all = crawler && (await entries());
+    const kept = all && noAiFilter(all);
+    if (crawler && all.some((e) => kept(e) && (k === e.key || k.startsWith(`previews/${e.key.slice('files/'.length)}.`)))) {
       return send(res, 404, 'Not Found');
     }
     const v = url.searchParams.get('v') || null;
@@ -273,8 +285,10 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   /** Every entry's current file, for crawlers: the list page shows 48 and loads the rest as it scrolls. */
   async function sitemap(req, res, list) {
     const origin = `https://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
-    const urls = (await list())
-      .filter((e) => !noAi(e))
+    const all = await list();
+    const kept = noAiFilter(all);
+    const urls = all
+      .filter((e) => !kept(e))
       .sort((a, b) => String(b.uploaded ?? '').localeCompare(String(a.uploaded ?? '')))
       .slice(0, SITEMAP_MAX)
       .map((e) => `<url><loc>${esc(origin + fileUrl(e.key))}</loc>${e.uploaded ? `<lastmod>${esc(e.uploaded)}</lastmod>` : ''}</url>`);
@@ -312,7 +326,12 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
         return send(res, 302, '', { Location: `/login?next=${encodeURIComponent(path + url.search)}` });
       }
     }
-    const list = async () => (crawler ? (await entries()).filter((e) => !noAi(e)) : entries());
+    const list = async () => {
+      const all = await entries();
+      if (!crawler) return all;
+      const kept = noAiFilter(all);
+      return all.filter((e) => !kept(e));
+    };
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method Not Allowed', { Allow: 'GET, HEAD' });
     if (path === '/') return html(res, 200, listPage({ machines: new Set((await list()).map((e) => e.machine)).size }));

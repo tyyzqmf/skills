@@ -44,7 +44,7 @@ Each step is idempotent; rerun it to update.
 
 `artifacts status` shows the service state, site URL and counts. Logs: `journalctl --user -u artifacts -f` (Linux) or `~/Library/Logs/artifacts.log` (macOS). Office previews need LibreOffice with Impress, Writer and Calc (`soffice`), pdf and office covers need poppler (`pdftoppm`: `poppler-utils`, or `brew install poppler`), and video descriptions need `ffmpeg`. When one is missing, the file is still archived and the entry shows the error.
 
-To let a knowledge base read the archive (AWS Quick or Bedrock Knowledge Bases Web Crawler): authentication `BASIC_AUTH`, login page URL and seed URL both the site URL, user name `mingfeiq`, password the site password, and turn on file attachment crawling. The crawler finds every file through `/sitemap.xml`. Entries tagged `禁止AI读取` are never served to it.
+To let a knowledge base read the archive (AWS Quick or Bedrock Knowledge Bases Web Crawler): authentication `BASIC_AUTH`, login page URL and seed URL both the site URL, user name `mingfeiq`, password the site password, and turn on file attachment crawling. The crawler finds every file through `/sitemap.xml`. Entries tagged `禁止AI读取`, and the files in their folder, are never served to it.
 
 When the log says `cannot watch more directories`, read `references/troubleshooting.md`; `artifacts status` still says `active` then.
 
