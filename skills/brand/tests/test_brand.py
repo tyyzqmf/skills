@@ -728,6 +728,70 @@ class Editorial(unittest.TestCase):
         self.assertIn("迁移后查询变快", md.text)
 
 
+class Treatment(unittest.TestCase):
+    """treatment.py: textures, spot illustrations, connect and launch (guidelines.md, 方块处理)."""
+
+    def test_same_input_same_bytes_and_seed_moves_the_bands(self):
+        import treatment
+
+        self.assertEqual(treatment.art("texture", "wide"), treatment.art("texture", "wide"))
+        self.assertNotEqual(treatment.art("texture", "wide"), treatment.art("texture", "wide", seed=1))
+
+    def test_every_band_takes_an_equal_share_and_the_signature_is_one(self):
+        from collections import Counter
+
+        import treatment
+
+        share = Counter(treatment._bands(57, 32, 0).values())
+        self.assertEqual(set(share), set(treatment.BANDS))
+        self.assertIn("primary", share)
+        self.assertLessEqual(max(share.values()) - min(share.values()), 1)
+
+    def test_tiles_use_every_glyph_but_the_mark_and_glyphs_read(self):
+        import motif
+        import treatment
+        from brandlib import contrast
+
+        cells = treatment.cells(20, 20, 10)
+        self.assertEqual({c[4] for c in cells}, set(range(1, 8)))
+        for c in cells:
+            self.assertGreaterEqual(contrast(c[5], motif.glyph_colour(c[5])), 3, c)
+
+    def test_spot_follows_its_object_and_text_stays_off_the_texture(self):
+        import re
+
+        import treatment
+
+        svg = treatment.art("spot", "square", "lock")
+        tiles = sum(row.count("#") for row in treatment.OBJECTS["lock"])
+        self.assertEqual(svg.count("<use "), tiles)
+        self.assertNotIn("<text", svg)
+        for kind in ("connect", "launch"):
+            svg = treatment.art(kind, "wide", text="一份源文件")
+            panel = re.search(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="#FFFFFF"/>', svg)
+            x, y, w, h = (float(v) for v in panel.groups())
+            for tx, ty in re.findall(r'<text x="([\d.]+)" y="([\d.]+)"', svg):
+                self.assertTrue(x <= float(tx) <= x + w and y <= float(ty) <= y + h, (kind, tx, ty))
+
+    def test_bad_input_stops(self):
+        import treatment
+
+        for args in (("sketch",), ("spot", "square"), ("spot", "square", "rocket"), ("texture", "wide", "key"),
+                     ("connect", "wide"), ("texture", "wide", None, "字"), ("connect", "wide", None, "很长的一行" * 12),
+                     ("launch", "square", None, "很长的标题" * 20), ("texture", "tall")):
+            with self.assertRaises(SystemExit, msg=args):
+                treatment.art(*args)
+
+    def test_art_command_writes_svg_and_png(self):
+        with tempfile.TemporaryDirectory() as td:
+            mq.main(["art", "connect", "--text", "一份源文件", "-o", f"{td}/a.svg"])
+            self.assertTrue((Path(td) / "a.svg").read_text().startswith("<svg"))
+            mq.main(["art", "spot", "--object", "key", "--size", "square", "-o", f"{td}/a.png"])
+            self.assertEqual((Path(td) / "a.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            with self.assertRaises(SystemExit):
+                mq.main(["art", "texture", "-o", f"{td}/a.jpg"])
+
+
 class RenderFence(unittest.TestCase):
     def test_only_data_the_skill_and_the_linked_files_load(self):
         with tempfile.TemporaryDirectory() as td:
@@ -772,10 +836,11 @@ class FigureSamples(unittest.TestCase):
         c = brandlib.load_tokens()["color"]
         allowed = {v.upper() for group in ("brand", "light", "primary-scale") for v in c[group].values()}
         allowed |= {v.upper() for v in c["chart"]} | {c["dark"]["bg"].upper(), "#FFFFFF"}
+        tiles = {v.upper() for v in c["tile"].values()}  # block treatments are built from tiles
         for name, svg in figures.render().items():
             used = {h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", svg)}
-            self.assertLessEqual(used, allowed, name)
-            if not name.startswith("illus"):
+            self.assertLessEqual(used, allowed | (tiles if name in figures.TREATMENTS else set()), name)
+            if name not in figures.TREATMENTS:
                 self.assertIn(f'viewBox="0 0 {figures.W} ', svg, name)
                 self.assertIn('data-mq-frame="1"', svg, name)
                 h = float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)"', svg).group(1))

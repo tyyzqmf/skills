@@ -5,6 +5,7 @@ kicker: 品牌规范 v2.0
 author: MingfeiQ
 date: 2026.12
 footer: 品牌规范 v2.0
+web: site
 ---
 
 目录

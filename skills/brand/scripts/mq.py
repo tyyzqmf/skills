@@ -2,6 +2,8 @@
 
   python scripts/mq.py deck   SPEC.json -o out/name [--formats pptx,html,pdf]
   python scripts/mq.py report DOC.md    -o out/name [--formats html,pdf] [--cover light|dark|none]
+  python scripts/mq.py art    texture|spot|connect|launch -o out/name.svg|.png [--size square|wide]
+                              [--object key|ruler|funnel|lock] [--text "..."]
 
 `-o` is the output path without extension; each format adds its own (.pptx/.html/.pdf).
 Defaults: decks -> pptx,html,pdf; reports -> html,pdf.
@@ -31,7 +33,28 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--formats", default="html,pdf")
     r.add_argument("--cover", choices=["light", "dark", "none"], default="light")
     r.add_argument("--allow-copy", action="store_true", help="build even when copy_lint reports a FAIL")
+    t = sub.add_parser("art", help="block treatment (texture, spot illustration, connect, launch) -> svg / png")
+    t.add_argument("art", choices=["texture", "spot", "connect", "launch"])
+    t.add_argument("-o", "--out", type=Path, required=True, help="a .svg or .png file")
+    t.add_argument("--size", choices=["square", "wide"], default="wide", help="1280 x 1280 or 2000 x 1125")
+    t.add_argument("--object", choices=["key", "ruler", "funnel", "lock"], help="spot: the object to build")
+    t.add_argument("--text", help="connect: the line on the bar; launch: the title (\\n starts a new line)")
+    t.add_argument("--seed", type=int, default=0, help="another arrangement of the colour bands (default 0)")
     a = ap.parse_args(argv)
+    if a.kind == "art":
+        import treatment
+
+        if a.out.suffix not in (".svg", ".png"):
+            raise SystemExit(f"art: -o must end in .svg or .png; got {a.out.name}")
+        text = a.text.replace("\\n", "\n") if a.text else None
+        svg = treatment.art(a.art, a.size, a.object, text, a.seed)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        if a.out.suffix == ".svg":
+            a.out.write_text(svg, encoding="utf-8")
+        else:
+            treatment.png(svg, a.out)
+        print(a.out)
+        return
 
     formats = {f.strip().lower() for f in a.formats.split(",") if f.strip()}
     src = a.spec if a.kind == "deck" else a.markdown
