@@ -62,6 +62,9 @@ for (const dir of ['', 'fonts/']) {
 // Not the tags alone: a new version's description rewrites them.
 const noAi = (e) => String(e.note ?? '').includes(NO_AI_TAG) || (Array.isArray(e.tags) && e.tags.includes(NO_AI_TAG)) || e.path.includes('禁止AI');
 
+/** What a crawler may not have can't be worked out; it gets a 503 until that changes. */
+class NoAiUnknown extends Error {}
+
 /** A store error meaning the object or version does not exist. */
 export class NotFound extends Error {}
 
@@ -117,46 +120,41 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   let total = 0; // sum of attempts' counts
   const basicOk = new Map(); // sha256 of an Authorization header that passed -> until when it counts
   const basicChecking = new Map(); // sha256 of a header being checked -> Promise of {passed} or {retry}
-  const shownBy = new Map(); // `${key} ${versionId}` of a page version -> the absolute paths it loads, or null when too big
+  const shownBy = new Map(); // `${key} ${versionId}` of a page version -> the absolute paths it loads
 
   /**
    * Which entries a Basic client may not have: noAi ones, and every file a noAi page loads (each is an entry of its
    * own, unmarked), in any of its versions, and what those load in turn (a page in an iframe). Each page version is
-   * read from the store once. Past NOAI_PAGES_MAX pages, or for a version too big to read, the page's folder is hidden.
+   * read from the store once. When that can't be worked out (over NOAI_PAGES_MAX pages, or a version over READ_MAX),
+   * it throws NoAiUnknown and crawlers get a 503: nothing, rather than something that should stay hidden.
    */
   async function noAiFilter(list) {
     const byPath = new Map(list.map((e) => [`${e.machine} ${e.path}`, e]));
     const hidden = new Set();
-    const folders = [];
     const queue = list.filter(noAi);
     for (const e of queue) hidden.add(`${e.machine} ${e.path}`);
-    for (let i = 0; i < queue.length; i++) {
-      const e = queue[i];
+    let pages = 0;
+    for (const e of queue) {
       if (e.type !== 'html' && e.type !== 'md') continue;
-      const loads = i < NOAI_PAGES_MAX ? await pageLoads(e) : null;
-      if (!loads) {
-        folders.push([e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]);
-        continue;
-      }
-      for (const p of loads) {
+      if (++pages > NOAI_PAGES_MAX) throw new NoAiUnknown(`over ${NOAI_PAGES_MAX} pages to read`);
+      for (const p of await pageLoads(e)) {
         const id = `${e.machine} ${p}`;
         if (hidden.has(id)) continue;
         hidden.add(id);
         if (byPath.has(id)) queue.push(byPath.get(id));
       }
     }
-    return (e) => hidden.has(`${e.machine} ${e.path}`) || folders.some(([m, d]) => e.machine === m && e.path.startsWith(d));
+    return (e) => hidden.has(`${e.machine} ${e.path}`);
   }
 
-  /** The absolute paths page e loads in any of its versions (refsIn, as the watcher reads them); null if one is too big. */
+  /** The absolute paths page e loads in any of its versions (refsIn, as the watcher reads them). */
   async function pageLoads(e) {
     const out = new Set();
     for (const { versionId, size } of await store.versions(e.key)) {
+      if (size > READ_MAX) throw new NoAiUnknown(`${e.key} ${versionId} is over ${READ_MAX} bytes`);
       const id = `${e.key} ${versionId}`;
-      if (!shownBy.has(id)) shownBy.set(id, size > READ_MAX ? null : await versionLoads(e, versionId));
-      const paths = shownBy.get(id);
-      if (!paths) return null;
-      for (const p of paths) out.add(p);
+      if (!shownBy.has(id)) shownBy.set(id, await versionLoads(e, versionId));
+      for (const p of shownBy.get(id)) out.add(p);
     }
     return out;
   }
@@ -427,6 +425,7 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     } catch (err) {
       console.error('%s %s failed:', req.method, req.url, err); // the url as an argument: a % in it isn't a format code
       if (res.headersSent) res.destroy(err);
+      else if (err instanceof NoAiUnknown) send(res, 503, 'Service Unavailable');
       else if (err.status === 413) send(res, 413, 'Payload Too Large');
       else send(res, 500, 'Internal Server Error');
     }

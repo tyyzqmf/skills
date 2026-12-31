@@ -627,6 +627,21 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     server.close();
   }
 
+  // when what a no-AI page loads can't be read (a version over 5 MB), crawlers get nothing; browsers still work
+  const bigStore = { ...store, versions: async (key) => (key.endsWith('memo.html') ? [{ versionId: 'v9', lastModified: '2026-12-03T00:00:00.000Z', size: 6 * 1024 * 1024 }] : store.versions(key)) };
+  const big = createServer(createApp({ store: bigStore, passwordHash: await hashPassword('pw'), sessionKey, renderMarkdown: (t) => t, failDelayMs: 0 })).listen(0, '127.0.0.1');
+  await once(big, 'listening');
+  const { error } = console;
+  console.error = () => {};
+  try {
+    const b = `http://127.0.0.1:${big.address().port}`;
+    for (const p of ['/sitemap.xml', '/api/search', '/files/files/m/tmp/report.md']) assert.equal((await fetch(b + p, { headers: ok })).status, 503, p);
+    assert.equal((await fetch(`${b}/api/search`, { headers: { cookie: `${COOKIE}=${signSession(parseSessionKey(sessionKey))}` } })).status, 200);
+  } finally {
+    console.error = error;
+    big.close();
+  }
+
   // a crawl opening many requests at once on a new instance spends one attempt, not one per request
   const fresh = createServer(createApp({ store, passwordHash: await hashPassword('pw'), sessionKey, renderMarkdown: (t) => t, failDelayMs: 0 })).listen(0, '127.0.0.1');
   await once(fresh, 'listening');
