@@ -30,6 +30,7 @@ const BASIC_REMEMBER_MAX = 100;
 // or `禁止AI` in its path. Such an entry and the files its page loads never reach a Basic client.
 export const NO_AI_TAG = '禁止AI读取';
 const SITEMAP_MAX = 50_000; // URLs one sitemap may hold
+const NOAI_PAGES_MAX = 200; // pages read to find what noAi pages load, iframes included
 
 // The app's own pages: inline script and style only, previews in same-origin (sandboxed) iframes. Videos, and files
 // over LARGE_BYTES, are 302s to presigned S3 URLs, so media, frames and images may also come from S3.
@@ -116,43 +117,60 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   let total = 0; // sum of attempts' counts
   const basicOk = new Map(); // sha256 of an Authorization header that passed -> until when it counts
   const basicChecking = new Map(); // sha256 of a header being checked -> Promise of {passed} or {retry}
-  const shownBy = new Map(); // `${key} ${versionId}` of a noAi page -> the absolute paths it loads, or null when too big
+  const shownBy = new Map(); // `${key} ${versionId}` of a page version -> the absolute paths it loads, or null when too big
 
   /**
-   * Which entries a Basic client may not have: noAi ones, and the files a noAi page loads (each is an entry of its
-   * own, unmarked). The page's current version is read from the store once per version; a page too big to read hides
-   * its whole folder instead.
+   * Which entries a Basic client may not have: noAi ones, and every file a noAi page loads (each is an entry of its
+   * own, unmarked), in any of its versions, and what those load in turn (a page in an iframe). Each page version is
+   * read from the store once. Past NOAI_PAGES_MAX pages, or for a version too big to read, the page's folder is hidden.
    */
   async function noAiFilter(list) {
+    const byPath = new Map(list.map((e) => [`${e.machine} ${e.path}`, e]));
     const hidden = new Set();
     const folders = [];
-    for (const e of list.filter(noAi)) {
-      hidden.add(`${e.machine} ${e.path}`);
+    const queue = list.filter(noAi);
+    for (const e of queue) hidden.add(`${e.machine} ${e.path}`);
+    for (let i = 0; i < queue.length; i++) {
+      const e = queue[i];
       if (e.type !== 'html' && e.type !== 'md') continue;
-      const id = `${e.key} ${e.versionId}`;
-      if (!shownBy.has(id)) shownBy.set(id, await pageLoads(e));
-      const paths = shownBy.get(id);
-      if (paths) for (const p of paths) hidden.add(`${e.machine} ${p}`);
-      else folders.push([e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]);
+      const loads = i < NOAI_PAGES_MAX ? await pageLoads(e) : null;
+      if (!loads) {
+        folders.push([e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]);
+        continue;
+      }
+      for (const p of loads) {
+        const id = `${e.machine} ${p}`;
+        if (hidden.has(id)) continue;
+        hidden.add(id);
+        if (byPath.has(id)) queue.push(byPath.get(id));
+      }
     }
     return (e) => hidden.has(`${e.machine} ${e.path}`) || folders.some(([m, d]) => e.machine === m && e.path.startsWith(d));
   }
 
-  /** The absolute paths page e's current version loads (refsIn, as the watcher reads them), or null when too big. */
+  /** The absolute paths page e loads in any of its versions (refsIn, as the watcher reads them); null if one is too big. */
   async function pageLoads(e) {
-    let obj;
+    const out = new Set();
+    for (const { versionId, size } of await store.versions(e.key)) {
+      const id = `${e.key} ${versionId}`;
+      if (!shownBy.has(id)) shownBy.set(id, size > READ_MAX ? null : await versionLoads(e, versionId));
+      const paths = shownBy.get(id);
+      if (!paths) return null;
+      for (const p of paths) out.add(p);
+    }
+    return out;
+  }
+
+  async function versionLoads(e, versionId) {
+    let text;
     try {
-      obj = await store.get(e.key, null);
+      text = await streamToString((await store.get(e.key, versionId)).body);
     } catch (err) {
-      if (err instanceof NotFound) return [];
+      if (err instanceof NotFound) return []; // expired meanwhile
       throw err;
     }
-    if (obj.size > READ_MAX) {
-      obj.body.destroy?.();
-      return null;
-    }
     const out = [];
-    for (const r of refsIn(await streamToString(obj.body), e.type)) {
+    for (const r of refsIn(text, e.type)) {
       try {
         out.push(posix.resolve(posix.dirname(e.path), decodeURIComponent(r.replace(/[?#].*$/, ''))));
       } catch {

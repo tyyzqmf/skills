@@ -533,16 +533,23 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     ['files/m/tmp/report.md', body('# 报告')],
     ['files/m/tmp/secret.md', body('# 敏感')],
     ['previews/m/tmp/secret.md.jpg', body('JPG')],
-    ['files/m/tmp/proj/docs/memo.html', body('<img src="../img/a%20b.png?v=2"><a href="next.png">x</a>')],
+    // v2 (newest) no longer shows old.png, v1 did; it frames inner.html, which shows deep.png
+    ['files/m/tmp/proj/docs/memo.html', { versions: [
+      { versionId: 'v2', lastModified: '2026-12-02T00:00:00.000Z', body: '<img src="../img/a%20b.png?v=2"><iframe src="inner.html"></iframe><a href="next.png">x</a>' },
+      { versionId: 'v1', lastModified: '2026-12-01T00:00:00.000Z', body: '<img src="old.png">' },
+    ] }],
+    ['files/m/tmp/proj/docs/inner.html', body('<img src="deep.png">')],
+    ['files/m/tmp/proj/docs/old.png', body('PNG')],
+    ['files/m/tmp/proj/docs/deep.png', body('PNG')],
     ['files/m/tmp/proj/img/a b.png', body('PNG')],
     ['files/m/tmp/proj/docs/next.png', body('PNG')],
     ['files/m/home/u/禁止AI/plan.md', body('# 计划')],
     ['files/m/home/u/notes/n.md', body('# 笔记')],
   ]);
-  const pick = (key) => {
-    const o = objects.get(key);
-    if (!o) throw new NotFound(key);
-    return o.versions[0];
+  const pick = (key, v) => {
+    const ver = objects.get(key)?.versions.find((x) => !v || x.versionId === v);
+    if (!ver) throw new NotFound(key);
+    return ver;
   };
   const store = {
     indexes: async () => [{ machine: 'm', items: {
@@ -552,14 +559,17 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
       // from a folder beside its own (an unmarked entry), and a file it only links to
       '/tmp/proj/docs/memo.html': { key: 'files/m/tmp/proj/docs/memo.html', path: '/tmp/proj/docs/memo.html', name: 'memo.html', machine: 'm', type: 'html', note: '禁止AI读取', tags: ['合同'], versionId: 'v1', uploaded: '2026-12-01T00:00:00Z' },
       '/tmp/proj/img/a b.png': { key: 'files/m/tmp/proj/img/a b.png', path: '/tmp/proj/img/a b.png', name: 'a b.png', machine: 'm', type: 'image', uploaded: '2026-12-01T00:00:00Z' },
+      '/tmp/proj/docs/inner.html': { key: 'files/m/tmp/proj/docs/inner.html', path: '/tmp/proj/docs/inner.html', name: 'inner.html', machine: 'm', type: 'html', uploaded: '2026-11-30T00:00:00Z' },
+      '/tmp/proj/docs/old.png': { key: 'files/m/tmp/proj/docs/old.png', path: '/tmp/proj/docs/old.png', name: 'old.png', machine: 'm', type: 'image', uploaded: '2026-11-30T00:00:00Z' },
+      '/tmp/proj/docs/deep.png': { key: 'files/m/tmp/proj/docs/deep.png', path: '/tmp/proj/docs/deep.png', name: 'deep.png', machine: 'm', type: 'image', uploaded: '2026-11-30T00:00:00Z' },
       '/tmp/proj/docs/next.png': { key: 'files/m/tmp/proj/docs/next.png', path: '/tmp/proj/docs/next.png', name: 'next.png', machine: 'm', type: 'image', uploaded: '2026-11-30T00:00:00Z' },
       // marked by its path
       '/home/u/禁止AI/plan.md': { key: 'files/m/home/u/禁止AI/plan.md', path: '/home/u/禁止AI/plan.md', name: 'plan.md', machine: 'm', type: 'md', uploaded: '2026-11-29T00:00:00Z' },
       '/home/u/notes/n.md': { key: 'files/m/home/u/notes/n.md', path: '/home/u/notes/n.md', name: 'n.md', machine: 'm', type: 'md', uploaded: '2026-11-28T00:00:00Z' },
     } }],
     versions: async (key) => (objects.get(key)?.versions ?? []).map(({ versionId, lastModified, body: b }) => ({ versionId, lastModified, size: b.length })),
-    head: async (key) => ({ size: Buffer.byteLength(pick(key).body) }),
-    get: async (key) => ({ body: Readable.from([Buffer.from(pick(key).body)]), size: Buffer.byteLength(pick(key).body) }),
+    head: async (key, v) => ({ size: Buffer.byteLength(pick(key, v).body) }),
+    get: async (key, v) => ({ body: Readable.from([Buffer.from(pick(key, v).body)]), size: Buffer.byteLength(pick(key, v).body) }),
   };
   const sessionKey = newSessionKey();
   const app = createApp({ store, passwordHash: await hashPassword('pw'), sessionKey, renderMarkdown: (t) => t, failDelayMs: 0 });
@@ -586,7 +596,8 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     const xml = await map.text();
     assert.ok(xml.includes(`<loc>https://${new URL(base).host}/files/files/m/tmp/report.md</loc><lastmod>2026-12-02T00:00:00Z</lastmod>`), xml);
     assert.ok(!xml.includes('secret'), xml);
-    assert.ok(!xml.includes('memo.html') && !xml.includes('/img/'), xml); // the marked page and the image it loads
+    // the marked page, the image it loads, what an older version loaded, the page it frames and what that loads
+    for (const name of ['memo.html', '/img/', 'old.png', 'inner.html', 'deep.png']) assert.ok(!xml.includes(name), `${name} in ${xml}`);
     assert.ok(!xml.includes('plan.md'), xml);
     assert.ok(xml.includes('/docs/next.png') && xml.includes('/notes/n.md'), xml); // a link isn't a load
     assert.equal((await get('/files/files/m/tmp/report.md', ok)).status, 200);
