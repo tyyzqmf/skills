@@ -124,13 +124,14 @@ def chart_copy(spec: dict, c: Copy) -> None:
             c.text.append(v)
 
 
-def editorial_copy(spec: dict, c: Copy) -> None:
-    """The text an editorial figure prints (```editorial blocks and editorial slides)."""
+def editorial_copy(spec: dict, c: Copy, source: bool = True) -> None:
+    """The text an editorial figure prints (```editorial blocks and editorial slides; a slide's source is
+    read with the chart fields)."""
     for k in ("value", "label", "caption", "name", "rest"):
         if isinstance(spec.get(k), str):
             c.text.append(spec[k])
     c.text += [str(it.get("name", "")) for it in spec.get("items", []) if isinstance(it, dict)]
-    if spec.get("source"):
+    if source and spec.get("source"):
         c.text.append(f"来源：{spec['source']}")
 
 
@@ -140,7 +141,7 @@ def read_deck(spec: dict) -> Copy:
     for sd in spec.get("slides", []):
         c.accented += [str(sd[k]) for k in ("title", "quote", "subtitle") if "[[" in str(sd.get(k, ""))]
         for key in ("title", "label", "quote", "value", "number"):
-            if sd.get(key):
+            if sd.get(key) and not (sd.get("type") == "editorial" and key in ("label", "value")):  # editorial_copy reads them
                 c.text.append(str(sd[key]))
         if sd.get("title"):
             c.headings.append(str(sd["title"]))
@@ -155,7 +156,7 @@ def read_deck(spec: dict) -> Copy:
         if sd.get("center"):
             c.text += [str(sd["center"].get(k, "")) for k in ("value", "label")]
         if sd.get("type") == "editorial":
-            editorial_copy(sd, c)
+            editorial_copy(sd, c, source=False)
         for it in (sd.get("items", []) if sd.get("type") != "editorial" else []) + sd.get("bullets", []):
             c.text += [it] if isinstance(it, str) else [it.get("title", ""), it.get("text", "")]
         for cd in sd.get("cards", []):

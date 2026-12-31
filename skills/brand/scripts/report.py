@@ -16,6 +16,9 @@ Markdown extras:
   ```chart                               shadcn chart; fields in templates/deck/README.md
   {"chart": "bar", "categories": [...], "series": [{"name": "...", "values": [...]}]}
   ```
+  ```editorial                           editorial figure (scripts/editorial.py): a big number and blocks
+  {"kind": "compare", "value": "+42%", ...}  sized by the data; "source" is required, it is the caption
+  ```
   <div class="stats">...</div>           stat row (see templates/report/example-report.md)
   ![说明](chart.png)                      an image on its own line: a figure card with its caption
                                          (plain text: the caption is not Markdown)
@@ -25,7 +28,7 @@ image's text in ![...] is both its caption and its alt text, so an image without
 A PNG, JPEG, GIF or WebP shows at most half its pixel width, so export at 2x (1680 px fills the card).
 Every body figure shares one frame: a chart gets it in its card (card.title states the finding), and an
 SVG drawn with scripts/figures.py (Figure) carries it itself, so its card drops the padding. How to draw
-each kind of figure: guidelines.md, 插画与配图; samples in templates/figures/.
+each kind of figure: guidelines.md, 数据可视化; samples in templates/figures/.
 The cover carries the field of blocks (scripts/motif.py), the same on every report.
 
 Build only sources you trust: HTML inside the Markdown (needed for blocks such as .stats) is
@@ -101,7 +104,9 @@ def editorial_blocks(src: str) -> str:
             spec = json.loads(m.group(1))
         except json.JSONDecodeError as e:
             raise SystemExit(f"{where}: not valid JSON ({e})")
-        editorial.check(spec, where)
+        if not isinstance(spec, dict) or not str(spec.get("source", "")).strip():
+            raise SystemExit(f'{where}: add "source": in a report it is the figure caption')
+        editorial.shapes(spec, where)  # every check now, with the block's number in the message
         data = json.dumps(spec, ensure_ascii=False).replace("</", "<\\/")
         return f'\n<div class="mq-editorial" data-mq-editorial><script type="application/json">{data}</script></div>\n'
 
@@ -182,7 +187,7 @@ def _header_width(b: bytes) -> int | None:
 # a chart slot (md_in_html may spell the flag data-mq-chart="data-mq-chart"), or a paragraph of images only
 _FIGURES = re.compile(
     r'<div class="mq-chart-slot" data-mq-chart(?:="[^"]*")?>\s*<script type="application/json">(?P<spec>.*?)</script>\s*</div>'
-    r'|<div class="mq-editorial" data-mq-editorial>\s*<script type="application/json">(?P<ed>.*?)</script>\s*</div>'
+    r'|<div class="mq-editorial" data-mq-editorial(?:="[^"]*")?>\s*<script type="application/json">(?P<ed>.*?)</script>\s*</div>'
     r'|<p>(?P<imgs>(?:\s*<img [^>]*>)+)\s*</p>', re.S)
 _IMG = re.compile(r"<img [^>]*>")
 _ALT = re.compile(r"""\balt=(["'])(.*?)\1""", re.S)
@@ -254,7 +259,10 @@ def number_figures(body: str) -> str:
         data = json.dumps({**spec, "figure": fig}, ensure_ascii=False).replace("</", "<\\/")
         return f'<div class="mq-chart-slot" data-mq-chart><script type="application/json">{data}</script></div>'
 
-    return _FIGURES.sub(repl, body)
+    out = _FIGURES.sub(repl, body)
+    if "data-mq-editorial>" in out or 'class="mq-editorial"' in out:  # a placeholder the pattern missed would vanish
+        raise SystemExit("an editorial block was not turned into a figure; write it on its own, outside raw HTML")
+    return out
 
 
 def cover_html(meta: dict, mode: str, web: bool = False) -> str:

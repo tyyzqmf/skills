@@ -487,7 +487,7 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
               key={k}
               dataKey={k}
               fill={multi ? "none" : `var(--color-${k})`}
-              fillOpacity={multi ? 0 : 1}
+              fillOpacity={1}
               stroke={`var(--color-${k})`}
               strokeWidth={2}
               dot={multi ? undefined : { r: 4, fillOpacity: 1 }}

@@ -87,17 +87,16 @@ def _bad(msg: str):
     raise SystemExit(f"art: {msg}")
 
 
-def _field(i: int, j: int, seed: int) -> float:
+def _field(i: int, j: int) -> float:
     """A smooth field over the cells: neighbours get close values, so colours run in bands."""
-    a = seed * 0.7
-    return (math.sin(0.16 * i + 1.4 * math.sin(0.09 * j + a)) + 0.8 * math.cos(0.13 * j - 1.1 * math.sin(0.08 * i - a))
-            + 0.45 * math.sin(0.05 * (i + j) + 2 * a))
+    return (math.sin(0.16 * i + 1.4 * math.sin(0.09 * j)) + 0.8 * math.cos(0.13 * j - 1.1 * math.sin(0.08 * i))
+            + 0.45 * math.sin(0.05 * (i + j)))
 
 
-def _bands(cols: int, rows: int, seed: int, mask=None) -> dict[tuple[int, int], str]:
+def _bands(cols: int, rows: int, mask=None) -> dict[tuple[int, int], str]:
     """Each cell's colour: the field's values ranked and cut into len(BANDS) bands of equal area, so every
     colour, the signature one included, takes the same share of the picture."""
-    cells_ = sorted(((_field(i, j, seed), i, j) for j in range(rows) for i in range(cols) if mask is None or mask(i, j)))
+    cells_ = sorted(((_field(i, j), i, j) for j in range(rows) for i in range(cols) if mask is None or mask(i, j)))
     n = len(cells_)
     return {(i, j): BANDS[k * len(BANDS) // n] for k, (_, i, j) in enumerate(cells_)}
 
@@ -106,10 +105,10 @@ def _glyph(i: int, j: int) -> int:
     return 1 + (i * 5 + j * 3 + (i * j) % 7) % 7  # 1..7: every glyph but the mark
 
 
-def cells(cols: int, rows: int, size: float, x0: float = 0, y0: float = 0, mask=None, seed: int = 0) -> list[tuple]:
+def cells(cols: int, rows: int, size: float, x0: float = 0, y0: float = 0, mask=None) -> list[tuple]:
     """Small tiles as ("tile", x, y, size, glyph, fill), row by row."""
     return [("tile", x0 + i * size, y0 + j * size, size, _glyph(i, j), motif.colour(key))
-            for (i, j), key in sorted(_bands(cols, rows, seed, mask).items(), key=lambda kv: (kv[0][1], kv[0][0]))]
+            for (i, j), key in sorted(_bands(cols, rows, mask).items(), key=lambda kv: (kv[0][1], kv[0][0]))]
 
 
 def _draw(shapes: list[tuple], W: int, H: int, label: str, extra: str) -> str:
@@ -162,7 +161,7 @@ def _text(x, y, s, size, fill) -> str:
             f'fill="{fill}" letter-spacing="{-0.01 * size:.2f}">{html.escape(s)}</text>')
 
 
-def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None = None, seed: int = 0) -> str:
+def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None = None) -> str:
     """One block treatment as a stand-alone SVG at its export size."""
     if kind not in KINDS:
         _bad(f"kind is one of {', '.join(KINDS)}; got {kind!r}")
@@ -183,15 +182,15 @@ def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None 
     paper, ink, white = c["light"]["tint"], c["light"]["fg"], "#FFFFFF"
     extra, shapes = "", []
     if kind == "texture":
-        shapes = cells(cols, rows, cell, seed=seed)
+        shapes = cells(cols, rows, cell)
     elif kind == "spot":
         grid = OBJECTS[obj]
         gw, gh = len(grid[0]), len(grid)
         s = min(W * 0.72 / gw, H * 0.6 / gh)
         x0, y0 = (W - gw * s) / 2, (H - gh * s) / 2
-        shapes = [("rect", 0, 0, W, H, paper)] + cells(gw, gh, s, x0, y0, lambda i, j: grid[j][i] == "#", seed)
+        shapes = [("rect", 0, 0, W, H, paper)] + cells(gw, gh, s, x0, y0, lambda i, j: grid[j][i] == "#")
     elif kind == "connect":
-        shapes = cells(cols, rows, cell, seed=seed)
+        shapes = cells(cols, rows, cell)
         bar_h = round(H * 0.13 / cell) * cell
         y = round((H - bar_h) / 2 / cell) * cell
         pad = cell * 2
@@ -208,14 +207,14 @@ def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None 
     else:  # launch
         if size == "wide":
             pw = round(W * 0.4 / cell) * cell
-            shapes = [("rect", 0, 0, pw, H, white)] + cells(cols, rows, cell, pw, 0, lambda i, j: pw + i * cell < W, seed)
+            shapes = [("rect", 0, 0, pw, H, white)] + cells(cols, rows, cell, pw, 0, lambda i, j: pw + i * cell < W)
             m = H * 0.08
             box_x, box_y, box_w = m, m, pw - 2 * m
             logo_y = H - m - H * 0.032
         else:
             ph = round(H * 0.42 / cell) * cell
             tex_h = H - ph
-            shapes = cells(cols, round(tex_h / cell), cell, seed=seed) + [("rect", 0, tex_h, W, ph, white)]
+            shapes = cells(cols, round(tex_h / cell), cell) + [("rect", 0, tex_h, W, ph, white)]
             m = H * 0.06
             box_x, box_y, box_w = m, tex_h + m, W - 2 * m
             logo_y = H - m - H * 0.032
@@ -230,6 +229,22 @@ def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None 
     label = {"texture": "方块纹理", "spot": f"方块插画：{OBJECT_NAMES.get(obj, '')}", "connect": f"横贯：{text}",
              "launch": f"主视觉：{text}"}[kind]
     return _draw(shapes, W, H, label, extra)
+
+
+def with_fonts(svg: str) -> str:
+    """The SVG with the brand faces its text uses embedded (subsets), so it reads the same on any machine."""
+    import base64
+    import tempfile
+    from pathlib import Path
+
+    from htmlkit import svg_with_fonts
+
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "art.svg"
+        f.write_text(svg, encoding="utf-8")
+        uri = svg_with_fonts(f)
+    head, data = uri.split(",", 1)
+    return base64.b64decode(data).decode("utf-8") if head.endswith(";base64") else svg
 
 
 def png(svg: str, out) -> None:

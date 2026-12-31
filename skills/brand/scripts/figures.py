@@ -1,4 +1,4 @@
-"""Body figures drawn to guidelines.md (插画与配图), and the samples in templates/figures/.
+"""Body figures drawn to guidelines.md (数据可视化), and the samples in templates/figures/.
 
     python scripts/figures.py        # build_all.sh runs it before building the guidelines
 

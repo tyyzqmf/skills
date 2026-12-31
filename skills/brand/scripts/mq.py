@@ -38,8 +38,8 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("-o", "--out", type=Path, required=True, help="a .svg or .png file")
     t.add_argument("--size", choices=["square", "wide"], default="wide", help="1280 x 1280 or 2000 x 1125")
     t.add_argument("--object", choices=["key", "ruler", "funnel", "lock"], help="spot: the object to build")
+    t.add_argument("--allow-copy", action="store_true", help="write even when copy_lint reports a FAIL in --text")
     t.add_argument("--text", help="connect: the line on the bar; launch: the title (\\n starts a new line)")
-    t.add_argument("--seed", type=int, default=0, help="another arrangement of the colour bands (default 0)")
     a = ap.parse_args(argv)
     if a.kind == "art":
         import treatment
@@ -47,10 +47,16 @@ def main(argv: list[str] | None = None) -> None:
         if a.out.suffix not in (".svg", ".png"):
             raise SystemExit(f"art: -o must end in .svg or .png; got {a.out.name}")
         text = a.text.replace("\\n", "\n") if a.text else None
-        svg = treatment.art(a.art, a.size, a.object, text, a.seed)
+        if text:  # the line goes out on a banner: the same copy rules as every source
+            import copy_lint
+
+            fails = [f for f in copy_lint.lint(copy_lint.Copy(headings=[text], text=[text])) if f.level == "FAIL"]
+            if fails and not a.allow_copy:
+                raise SystemExit("art --text: " + "; ".join(f"{f.id} {f.msg}" for f in fails))
+        svg = treatment.art(a.art, a.size, a.object, text)
         a.out.parent.mkdir(parents=True, exist_ok=True)
         if a.out.suffix == ".svg":
-            a.out.write_text(svg, encoding="utf-8")
+            a.out.write_text(treatment.with_fonts(svg), encoding="utf-8")
         else:
             treatment.png(svg, a.out)
         print(a.out)

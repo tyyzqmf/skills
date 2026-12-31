@@ -45,11 +45,23 @@ def _bad(where: str, msg: str):
     raise SystemExit(f"{where}: {msg}")
 
 
+def _tag_reads(fill: str) -> bool:
+    ink = load_tokens()["color"]["light"]["fg"]
+    return max(contrast(fill, ink), contrast(fill, "#FFFFFF")) >= 4.5
+
+
 def palette(dark: bool) -> dict:
+    """The canvas colours and the default emphasis: the chart's first colour on that canvas. On paper that
+    is the signature colour; where a tag can't reach 4.5:1 on it (the ochre variant), the first darker step
+    of the signature scale that does."""
     c = load_tokens()["color"]
     mode = c["dark"] if dark else c["light"]
+    accent = (c["chart-dark"] if dark else c["chart"])[0]
+    if not dark and not _tag_reads(accent):
+        scale = c["primary-scale"]
+        accent = next(scale[k] for k in sorted(scale, key=int) if int(k) > 500 and _tag_reads(scale[k]))
     return {"bg": c["dark"]["bg"] if dark else c["light"]["tint"], "fg": mode["fg"], "stone": c["light"]["muted"],
-            "accent": (c["chart-dark"] if dark else c["chart"])[0], "ink": c["light"]["fg"]}
+            "accent": accent, "ink": c["light"]["fg"]}
 
 
 def _tag_colour(fill: str, where: str) -> str:
@@ -114,8 +126,11 @@ def _fmt(v: float, places: int = 0) -> str:
 
 
 def _places(*vs: float) -> int:
-    """Decimal places of the most precise value, so 1 and 1.42 read as 1.00 and 1.42."""
-    return max((len(f"{v:g}".split(".")[1]) if "." in f"{v:g}" else 0) for v in vs)
+    """Decimal places of the most precise value, so 1 and 1.42 read as 1.00 and 1.42 (at most 6, which
+    also hides float noise such as 0.30000000000000004)."""
+    from decimal import Decimal
+
+    return min(6, max(max(0, -Decimal(repr(v)).normalize().as_tuple().exponent) for v in vs))
 
 
 def _text(x, y, s, size, fill, font="display", anchor="start"):

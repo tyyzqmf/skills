@@ -192,7 +192,7 @@ class Charts(unittest.TestCase):
         self.assertNotIn("linearGradient", src)
         self.assertNotIn("linearGradient", (BRAND / "charts" / "dist" / "mq-charts.js").read_text(encoding="utf-8"))
         for v in re.findall(r"fillOpacity=\{([^}]*)\}", src):
-            self.assertRegex(v, r"^(1|multi \? 0 : 1)$")
+            self.assertEqual(v, "1")
 
     def test_script_close_in_spec_cannot_break_the_page(self):
         slot = htmlkit.chart_slot({**self.base, "chart": "bar", "categories": ["</script><b>", "b"]})
@@ -620,6 +620,9 @@ class Site(unittest.TestCase):
             with sync_playwright() as pw:
                 browser = htmlkit.launch(pw)
                 pg = browser.new_page(viewport={"width": 1280, "height": 800})
+                errors = []
+                pg.on("pageerror", lambda e: errors.append(str(e)))
+                pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
                 pg.goto((Path(td) / "g.html").as_uri() + "#c2-1")
                 pg.wait_for_timeout(200)
                 self.assertEqual(pg.evaluate("document.querySelector('.pg-body.on').id"), "c2")
@@ -634,6 +637,8 @@ class Site(unittest.TestCase):
                 pg.click('.pg[href="#c1"]')
                 pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
+                self.assertEqual(pg.evaluate("[...document.querySelectorAll('.pg-body')].map(p => p.hidden)"), [False, True])
+                self.assertEqual(errors, [])
                 browser.close()
 
 
@@ -716,6 +721,48 @@ class Editorial(unittest.TestCase):
         with self.assertRaises(SystemExit):
             report.body_html("```editorial\n{\"kind\": \"compare\"}\n```\n", BRAND)
 
+    def test_report_blocks_need_a_source_and_work_inside_html(self):
+        import report
+
+        spec = json.dumps({**self.COMPARE, "source": "日志"}, ensure_ascii=False)
+        with self.assertRaises(SystemExit) as e:
+            report.body_html("```editorial\n" + json.dumps(self.COMPARE, ensure_ascii=False) + "\n```\n", BRAND)
+        self.assertIn("editorial block 1", str(e.exception))
+        body, _ = report.body_html(f'<div markdown="1">\n\n```editorial\n{spec}\n```\n\n</div>\n', BRAND)
+        self.assertIn('<span class="fig-no">图 1</span>', body)
+        self.assertNotIn('class="mq-editorial"', body)
+        bad = json.dumps({"kind": "part", "value": "1", "label": "x", "share": 50, "name": "很长的名字" * 6,
+                          "rest": "很长的名字" * 6, "source": "s"}, ensure_ascii=False)
+        with self.assertRaises(SystemExit) as e:  # a check inside shapes() also names the block
+            report.body_html(f"```editorial\n{bad}\n```\n", BRAND)
+        self.assertIn("editorial block 1", str(e.exception))
+
+    def test_tags_keep_the_values_precision(self):
+        import editorial
+
+        tags = [sh[3] for sh in editorial.shapes({**self.COMPARE, "items": [{"name": "a", "value": 1e-05},
+                                                                           {"name": "b", "value": 2.5e-05}]}) if sh[0] == "text" and sh[6] == "mono"]
+        self.assertEqual(tags, ["a 0.000010", "b 0.000025"])  # never scientific notation
+        big = [sh[3] for sh in editorial.shapes({**self.COMPARE, "items": [{"name": "a", "value": 1234567},
+                                                                          {"name": "b", "value": 2000000}]}) if sh[0] == "text" and sh[6] == "mono"]
+        self.assertEqual(big, ["a 1234567", "b 2000000"])
+
+    def test_default_emphasis_carries_a_tag_in_every_theme(self):
+        import editorial
+        from brandlib import contrast
+
+        for theme in [None] + sorted(p.stem for p in (BRAND / "tokens" / "themes").glob("*.json")):
+            with self.subTest(theme=theme):
+                old = brandlib.THEME
+                try:
+                    brandlib.THEME = theme
+                    ink = brandlib.load_tokens()["color"]["light"]["fg"]
+                    for dark in (False, True):
+                        a = editorial.palette(dark)["accent"]
+                        self.assertGreaterEqual(max(contrast(a, ink), contrast(a, "#FFFFFF")), 4.5, (theme, dark, a))
+                finally:
+                    brandlib.THEME = old
+
     def test_deck_slide_checks_and_copy(self):
         bad = {"slides": [{"type": "editorial", **self.COMPARE, "items": [{"name": "a", "value": -1}, {"name": "b", "value": 1}]}]}
         with self.assertRaises(SystemExit):
@@ -723,7 +770,7 @@ class Editorial(unittest.TestCase):
         mq.check_deck({"slides": [{"type": "editorial", **self.COMPARE}]})
         c = copy_lint.read_deck({"slides": [{"type": "editorial", **self.COMPARE, "source": "日志"}]})
         for t in ("+42%", "迁移后查询变快", "迁移前", "来源：日志"):
-            self.assertIn(t, c.text)
+            self.assertEqual(c.text.count(t), 1, t)
         md = copy_lint.read_md("```editorial\n" + json.dumps(self.COMPARE, ensure_ascii=False) + "\n```\n")
         self.assertIn("迁移后查询变快", md.text)
 
@@ -731,18 +778,18 @@ class Editorial(unittest.TestCase):
 class Treatment(unittest.TestCase):
     """treatment.py: textures, spot illustrations, connect and launch (guidelines.md, 方块处理)."""
 
-    def test_same_input_same_bytes_and_seed_moves_the_bands(self):
+    def test_same_input_same_bytes(self):
         import treatment
 
         self.assertEqual(treatment.art("texture", "wide"), treatment.art("texture", "wide"))
-        self.assertNotEqual(treatment.art("texture", "wide"), treatment.art("texture", "wide", seed=1))
+        self.assertEqual(treatment.art("connect", "wide", text="甲"), treatment.art("connect", "wide", text="甲"))
 
     def test_every_band_takes_an_equal_share_and_the_signature_is_one(self):
         from collections import Counter
 
         import treatment
 
-        share = Counter(treatment._bands(57, 32, 0).values())
+        share = Counter(treatment._bands(57, 32).values())
         self.assertEqual(set(share), set(treatment.BANDS))
         self.assertIn("primary", share)
         self.assertLessEqual(max(share.values()) - min(share.values()), 1)
@@ -788,8 +835,11 @@ class Treatment(unittest.TestCase):
             self.assertTrue((Path(td) / "a.svg").read_text().startswith("<svg"))
             mq.main(["art", "spot", "--object", "key", "--size", "square", "-o", f"{td}/a.png"])
             self.assertEqual((Path(td) / "a.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertIn("@font-face", (Path(td) / "a.svg").read_text())  # the SVG carries its fonts
             with self.assertRaises(SystemExit):
                 mq.main(["art", "texture", "-o", f"{td}/a.jpg"])
+            with self.assertRaises(SystemExit):  # banner text goes through the copy rules
+                mq.main(["art", "connect", "--text", "赋能全链路", "-o", f"{td}/b.svg"])
 
 
 class RenderFence(unittest.TestCase):
@@ -973,6 +1023,30 @@ class DeckPptx(unittest.TestCase):
         ea = {r.font._rPr.find(deck_pptx.qn("a:ea")).get("typeface") for s in prs.slides[1].shapes if s.has_text_frame
               for p in s.text_frame.paragraphs for r in p.runs if r.text == "目录"}
         self.assertEqual(ea, {f["display"]["cjk"] + " Medium"})
+        # the logo takes the corner opposite the blocks: bottom-left on the cover and the closing slide
+        for slide in (cover, prs.slides[len(prs.slides) - 1]):
+            pic = next(s for s in slide.shapes if s.shape_type == 13)  # MSO_SHAPE_TYPE.PICTURE
+            self.assertLess(pic.left, prs.slide_width / 4)
+            self.assertGreater(pic.top + pic.height, prs.slide_height * 0.85)
+        ed = next(i for i, s in enumerate(spec["slides"]) if s["type"] == "editorial")
+        self.assertGreaterEqual(sum(1 for s in prs.slides[ed].shapes if s.shape_type == 1), 3)  # canvas and blocks
+
+    def test_native_area_stacks_and_radar_fills_without_alpha(self):
+        import deck_pptx
+        from pptx import Presentation
+
+        def slide(chart, n):
+            return {"type": "chart", "title": "t", "chart": chart, "native": True, "categories": ["a", "b", "c"],
+                    "series": [{"name": f"s{i}", "values": [1, 2, 3]} for i in range(n)]}
+
+        with tempfile.TemporaryDirectory() as td:
+            out = deck_pptx.build({"slides": [slide("area", 2), slide("radar", 1), slide("radar", 2)]}, Path(td) / "c.pptx")
+            prs = Presentation(str(out))
+        xml = [next(s for s in sl.shapes if s.has_chart).chart._chartSpace.xml for sl in prs.slides]
+        self.assertIn('<c:grouping val="stacked"/>', xml[0])
+        self.assertIn('<c:radarStyle val="filled"/>', xml[1])
+        self.assertNotIn('val="filled"', xml[2])
+        self.assertFalse(any("<a:alpha" in x for x in xml))
 
 
 class Themes(unittest.TestCase):
