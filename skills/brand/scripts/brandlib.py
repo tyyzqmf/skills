@@ -63,6 +63,11 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
+def mix(a: str, b: str, t: float) -> str:
+    """The colour a share t of the way from a to b (an opaque mix, not a transparency)."""
+    return "#%02X%02X%02X" % tuple(round(x * (1 - t) + y * t) for x, y in zip(hex_to_rgb(a), hex_to_rgb(b)))
+
+
 def _lin(v: float) -> float:
     v /= 255
     return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
@@ -157,7 +162,9 @@ def token_placeholders(src: str) -> str:
         look(path)  # the token must exist
         group, _, key = path.removeprefix("color.").partition(".")
         names = {"brand": key, "light": key, "semantic": key, "dark": f"dark-{key}",
-                 "primary-scale": f"primary-{key}", "chart": f"chart-{int(key) + 1}" if key.isdigit() else None}
+                 "primary-scale": f"primary-{key}", "tile": f"tile-{key}",
+                 "chart-dark": f"chart-dark-{int(key) + 1}" if key.isdigit() else None,
+                 "chart": f"chart-{int(key) + 1}" if key.isdigit() else None}
         if group == "dark" and key not in DARK_VARS:
             raise SystemExit(f"token placeholder: var:{path}: tokens.css only mirrors dark {', '.join(DARK_VARS)}")
         if not names.get(group):

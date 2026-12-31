@@ -1,23 +1,21 @@
-"""Cover motif: the logo's cut square on grid paper and flat brand panels, seeded by the document title.
+"""The block system (guidelines.md, 方块与版式): 8 fixed tiles and 3 fixed layouts, drawn from tokens.
 
-The same title always gives the same picture, and different titles give different ones, so a cover
-needs no extra field. shapes() is the one geometry; svg() draws it for HTML and PDF, and deck_pptx.py
-draws the same shapes as native PowerPoint shapes. figures.py builds its sample illustrations from the
-same pieces (grid(), _mark(), draw()).
-
-Rules the generator keeps (guidelines.md, 封面图形):
-  - colours come from tokens: the primary scale, secondary, the chart blue and, once at most, the accent
-  - the area is split into 2 or 3 panels along its long side: grid paper with one large mark, a flat
-    brand panel with one white mark, and a field of small marks with one picked out in the accent
-  - every shape stays inside its panel
+A tile is a square in a tile colour with one glyph in ink or white, whichever reads better on it. The
+glyphs grow from the logo's 45° cut and use only right angles and 45° edges. A layout places tiles in a
+fixed arrangement, the same in every document, so the blocks are what people learn to recognise:
+  - field (拼块): a stepped triangle of 4, 3, 2 and 1 tiles hugging one corner, the mark tile at its tip.
+    Covers of decks (top-right) and reports (bottom-right).
+  - step (阶梯): 3 tiles from small to large on one baseline, the mark tile first. Deck section pages.
+  - diagonal (对角): 2 tiles meeting corner to corner on a 45° line, like the logo's flying tail.
+    Deck closing pages.
+layout() is the one geometry; svg() draws it for HTML and PDF, and deck_pptx.draw_motif draws the same
+shapes as native PowerPoint shapes. figures.py builds its sample illustrations from grid(), _mark() and draw().
 """
 from __future__ import annotations
 
-import hashlib
-import random
 import re
 
-from brandlib import MARK_BODY, MARK_TAIL, MARK_VIEW, load_tokens
+from brandlib import MARK_BODY, MARK_TAIL, MARK_VIEW, contrast, load_tokens
 
 
 def _points(path: str) -> list[tuple[float, float]]:
@@ -42,6 +40,77 @@ def _points(path: str) -> list[tuple[float, float]]:
 
 BODY, TAIL = _points(MARK_BODY), _points(MARK_TAIL)
 
+# ---------------------------------------------------------------- the 8 glyphs, in a 100 x 100 tile
+_K = 64 / MARK_VIEW  # the mark tile: the logo mark in the tile's 18..82 box
+_S = 64 / 3          # the steps glyph: three squares corner to corner
+GLYPHS: list[tuple[str, list[list[tuple[float, float]]]]] = [
+    ("标志", [[(18 + x * _K, 18 + y * _K) for x, y in BODY], [(18 + x * _K, 18 + y * _K) for x, y in TAIL]]),
+    ("斜角", [[(18, 82), (82, 18), (82, 82)]]),
+    ("切角", [[(18, 18), (82, 18), (82, 54), (54, 82), (18, 82)]]),
+    ("对开", [[(18, 18), (50, 50), (18, 82)], [(82, 18), (50, 50), (82, 82)]]),
+    ("台阶", [[(18 + i * _S, 82 - (i + 1) * _S), (18 + (i + 1) * _S, 82 - (i + 1) * _S),
+              (18 + (i + 1) * _S, 82 - i * _S), (18 + i * _S, 82 - i * _S)] for i in range(3)]),
+    ("半方", [[(18, 18), (82, 18), (18, 82)]]),
+    ("折角", [[(18, 18), (82, 18), (82, 82), (56, 82), (56, 44), (18, 44)]]),
+    ("菱形", [[(50, 18), (82, 50), (50, 82), (18, 50)]]),
+]
+MARK, SLANT, CUT, SPLIT, STEPS, HALF, FOLD, DIAMOND = range(8)
+
+# ---------------------------------------------------------------- the 3 layouts
+# (column, row, size in units, glyph, colour) with the field's right angle in the top-right corner.
+# A colour is a key of color.tile, or "primary" for the signature colour (color.brand.primary).
+FIELD = [
+    (0, 0, 1, SPLIT, "violet-1"), (1, 0, 1, FOLD, "gold-1"), (2, 0, 1, SLANT, "coral-1"), (3, 0, 1, HALF, "blue-2"),
+    (1, 1, 1, STEPS, "green-1"), (2, 1, 1, CUT, "primary"), (3, 1, 1, FOLD, "gold-2"),
+    (2, 2, 1, HALF, "blue-1"), (3, 2, 1, DIAMOND, "coral-2"),
+    (3, 3, 1, MARK, "primary"),
+]
+STEP = [(0, 1.6 ** 2 - 1, 1, MARK, "primary"), (1, 1.6 ** 2 - 1.6, 1.6, CUT, "gold-1"),
+        (2.6, 0, 1.6 ** 2, STEPS, "blue-2")]
+DIAGONAL = [(0, 0, 1, CUT, "primary"), (1, 1, 1, SLANT, "gold-1")]
+LAYOUTS = {"field": (FIELD, 4, 4), "step": (STEP, 1 + 1.6 + 1.6 ** 2, 1.6 ** 2), "diagonal": (DIAGONAL, 2, 2)}
+
+
+def colour(key: str) -> str:
+    c = load_tokens()["color"]
+    if key == "primary":
+        return c["brand"]["primary"]
+    if key not in c["tile"]:
+        raise SystemExit(f"motif: {key!r} is not a tile colour; choose from primary, {', '.join(c['tile'])}")
+    return c["tile"][key]
+
+
+def glyph_colour(fill: str) -> str:
+    """Ink or white on a tile, whichever has the higher contrast."""
+    ink = load_tokens()["color"]["light"]["fg"]
+    return ink if contrast(fill, ink) >= contrast(fill, "#FFFFFF") else "#FFFFFF"
+
+
+def tile(x: float, y: float, size: float, glyph: int, fill: str) -> list[tuple]:
+    """One tile with its top-left corner at (x, y)."""
+    k, ink = size / 100, glyph_colour(fill)
+    return [("rect", x, y, size, size, fill)] + [
+        ("poly", [(x + px * k, y + py * k) for px, py in poly], ink) for poly in GLYPHS[glyph][1]]
+
+
+def layout(name: str, unit: float, corner: str = "tr") -> tuple[list[tuple], float, float]:
+    """A layout's shapes in its own box, and the box's width and height. `unit` is one tile's side.
+
+    corner names the corner of the page the layout hugs: tr or br (field), br (step), tr (diagonal).
+    Only the arrangement mirrors to fit the corner; tiles always stay upright."""
+    if name not in LAYOUTS:
+        raise SystemExit(f"motif: unknown layout {name!r}; choose from {sorted(LAYOUTS)}")
+    if not unit > 0:
+        raise SystemExit(f"motif: a tile must be larger than 0; got {unit}")
+    if corner not in ("tr", "br"):
+        raise SystemExit(f"motif: corner is tr or br; got {corner!r}")
+    cells, w, h = LAYOUTS[name]
+    out: list[tuple] = []
+    for col, row, size, glyph, key in cells:
+        y = row if corner == "tr" or name == "step" else h - row - size
+        out += tile(col * unit, y * unit, size * unit, glyph, colour(key))
+    return out, w * unit, h * unit
+
 
 def _mark(x: float, y: float, size: float, fill: str, tail: bool = True) -> list[tuple]:
     """The logo mark with its top-left corner at (x, y); `size` is the whole mark, tail included."""
@@ -50,18 +119,6 @@ def _mark(x: float, y: float, size: float, fill: str, tail: bool = True) -> list
     if tail:
         out.append(("poly", [(x + px * k, y + py * k) for px, py in TAIL], fill))
     return out
-
-
-def _palette(dark: bool) -> dict:
-    c = load_tokens()["color"]
-    p = c["primary-scale"]
-    if dark:
-        return {"grid_bg": c["dark"]["bg"], "grid_line": c["dark"]["border"], "big": c["dark"]["primary"],
-                "flat": [c["brand"]["primary"]], "field": c["dark"]["surface"],
-                "small": p["400"], "accent": c["brand"]["accent"]}
-    return {"grid_bg": p["50"], "grid_line": p["200"], "big": c["brand"]["primary"],
-            "flat": [c["brand"]["primary"], c["brand"]["secondary"], c["chart"][3]], "field": p["100"],
-            "small": p["300"], "accent": c["brand"]["accent"]}
 
 
 def grid(x: float, y: float, w: float, h: float, step: float, bg: str, line: str) -> list[tuple]:
@@ -78,53 +135,10 @@ def grid(x: float, y: float, w: float, h: float, step: float, bg: str, line: str
     return out
 
 
-def shapes(seed: str, w: float, h: float, dark: bool = False) -> list[tuple]:
-    """Shapes filling a w x h box: ("rect", x, y, w, h, fill), ("line", x1, y1, x2, y2, stroke, width),
-    ("poly", [(x, y), ...], fill). Units are whatever w and h are in."""
-    if not (w > 0 and h > 0):
-        raise SystemExit(f"motif: the area must be wider and taller than 0; got {w} x {h}")
-    pal = _palette(dark)
-    seed = " ".join(seed.replace("[[", "").replace("]]", "").split())  # same seed however a builder wraps the title
-    rng = random.Random(int.from_bytes(hashlib.sha256(seed.encode("utf-8")).digest()[:8], "big"))
-    n = rng.choice((2, 3))
-    along_x = w >= h
-    span = w if along_x else h
-    cuts = [0.0] + sorted(span * (i / n + rng.uniform(-0.06, 0.06)) for i in range(1, n)) + [span]
-    kinds = ["grid", "flat", "field"]
-    rng.shuffle(kinds)
-    step = min(w, h) / 9
-    out: list[tuple] = []
-    for i in range(n):
-        a, b = cuts[i], cuts[i + 1]
-        x, y, pw, ph = (a, 0.0, b - a, h) if along_x else (0.0, a, w, b - a)
-        kind = kinds[i]
-        if kind == "grid":
-            out += grid(x, y, pw, ph, step, pal["grid_bg"], pal["grid_line"])
-            s = min(pw, ph) * 0.46
-            mx = x + rng.uniform(0.12 * pw, max(0.12 * pw, pw - s - 0.12 * pw))
-            my = y + rng.uniform(0.12 * ph, max(0.12 * ph, ph - s - 0.12 * ph))
-            out += _mark(mx, my, s, pal["big"])
-        elif kind == "flat":
-            out.append(("rect", x, y, pw, ph, rng.choice(pal["flat"])))
-            s = min(pw, ph) * 0.5
-            out += _mark(x + (pw - s) / 2, y + (ph - s) / 2, s, "#FFFFFF")
-        else:
-            out.append(("rect", x, y, pw, ph, pal["field"]))
-            s = min(pw, ph) / 5
-            cols, rows = max(1, int(pw / (s * 1.7))), max(1, int(ph / (s * 1.7)))
-            gap_x, gap_y = (pw - cols * s) / (cols + 1), (ph - rows * s) / (rows + 1)
-            pick = rng.randrange(cols * rows)
-            for r in range(rows):
-                for c in range(cols):
-                    on = r * cols + c == pick
-                    out += _mark(x + gap_x + c * (s + gap_x), y + gap_y + r * (s + gap_y), s,
-                                 pal["accent"] if on else pal["small"], tail=on)
-    return out
-
-
-def svg(seed: str, w: float, h: float, dark: bool = False, cls: str = "motif") -> str:
-    """Inline SVG of shapes(); it scales to its box and crops rather than stretches the marks."""
-    return draw(shapes(seed, w, h, dark), w, h, cls)
+def svg(name: str, unit: float, corner: str = "tr", cls: str = "motif") -> str:
+    """Inline SVG of layout(); its viewBox is the layout's box, so it scales without cropping a tile."""
+    items, w, h = layout(name, unit, corner)
+    return draw(items, w, h, cls)
 
 
 def draw(items: list[tuple], w: float, h: float, cls: str = "motif") -> str:

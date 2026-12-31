@@ -136,7 +136,7 @@ function FigureCard({ spec, children }: { spec: ChartSpec; children: React.React
       <div className="mq-fig-canvas flex min-h-0 flex-1 flex-col px-[1.35em] pb-[1.35em]">
         {title || description ? (
           <div className="flex flex-col items-center gap-[0.15em] pt-[0.95em] pb-[0.8em] text-center">
-            {title && <div className="mq-fig-title text-[1.8em] leading-tight font-bold text-foreground">{title}</div>}
+            {title && <div className="mq-fig-title text-[1.8em] leading-tight font-medium text-foreground">{title}</div>}
             {description && <div className="text-foreground">{description}</div>}
           </div>
         ) : (
@@ -145,7 +145,7 @@ function FigureCard({ spec, children }: { spec: ChartSpec; children: React.React
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[0.9em] bg-card">
           <div className="min-h-0 flex-1 p-[1.2em]">{children}</div>
           {spec.conclusion && (
-            <div className="mq-fig-band px-[1em] py-[0.75em] text-center text-[1.15em] leading-snug font-semibold text-foreground">
+            <div className="mq-fig-band px-[1em] py-[0.75em] text-center text-[1.15em] leading-snug font-medium text-foreground">
               {spec.conclusion}
             </div>
           )}
@@ -453,7 +453,7 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
                     const { cx = 0, cy = 0 } = viewBox
                     return (
                       <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                        <tspan x={cx} y={cy} className="fill-foreground text-[2.5em] font-bold">
+                        <tspan x={cx} y={cy} className="fill-foreground text-[2.5em] font-medium">
                           {spec.center!.value}
                         </tspan>
                         {spec.center!.label && (

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import os  # noqa: E402
 
 from brandlib import (  # noqa: E402
-    BRAND, DARK_VARS, FONTS, MARK_BODY, MARK_TAIL, MARK_VIEW, css_path, load_tokens, logo_dir, mark_svg, text_paths,
+    BRAND, DARK_VARS, FONTS, MARK_BODY, MARK_TAIL, MARK_VIEW, css_path, load_tokens, logo_dir, mark_svg, mix, text_paths,
 )
 
 LOGO = logo_dir()
@@ -27,37 +27,32 @@ def build_css(t: dict) -> Path:
     lines.append(_font_faces(Path(os.path.relpath(FONTS, out.parent)).as_posix()))
     root = {
         "--mq-primary": c["brand"]["primary"],
-        "--mq-primary-text": c["brand"]["primary-text"],
         "--mq-secondary": c["brand"]["secondary"],
         "--mq-accent": c["brand"]["accent"],
         **{f"--mq-primary-{k}": v for k, v in c["primary-scale"].items()},
         **{f"--mq-chart-{i + 1}": v for i, v in enumerate(c["chart"])},
+        **{f"--mq-chart-dark-{i + 1}": v for i, v in enumerate(c["chart-dark"])},  # for showing them on light pages
+        **{f"--mq-tile-{k}": v for k, v in c["tile"].items()},
         **{f"--mq-{k}": v for k, v in c["semantic"].items()},
         "--mq-font-display": t["font"]["display"]["stack"],
         "--mq-font-body": t["font"]["body"]["stack"],
         "--mq-font-mono": t["font"]["mono"]["stack"],
         **{f"--mq-radius-{k}": f"{v}px" for k, v in t["layout"]["radius-px"].items()},
-        "--mq-chart-muted": c["primary-scale"]["200"],  # non-highlighted bars
+        "--mq-chart-muted": mix(c["light"]["fg"], c["light"]["bg"], 0.8),  # non-highlighted bars: a neutral grey
         "--mq-ink": c["dark"]["bg"],  # dark-mode bg/fg, usable inside light pages (code blocks etc.)
         "--mq-ink-fg": c["dark"]["fg"],
         "--mq-on-primary": "#FFFFFF",  # text on brand-colour surfaces
         **{f"--mq-dark-{k}": c["dark"][k] for k in DARK_VARS},
     }
     mode = lambda m: {f"--mq-{k}": v for k, v in c[m].items()}  # noqa: E731
-    dark_chart = {  # the primary is too dark to read on dark backgrounds: lift series 1
-        "--mq-chart-1": c["dark"]["primary"],
-        "--mq-chart-muted": _mix(c["dark"]["primary"], c["dark"]["bg"], 0.62),
+    dark_chart = {  # the light series are too dark to read on ink: dark pages chart with their own six
+        **{f"--mq-chart-{i + 1}": v for i, v in enumerate(c["chart-dark"])},
+        "--mq-chart-muted": mix(c["dark"]["fg"], c["dark"]["bg"], 0.72),
     }
     lines.append(":root {\n" + _decls({**root, **mode("light")}) + "}")
     lines.append('[data-theme="dark"] {\n' + _decls({**mode("dark"), **dark_chart}) + "}")
     out.write_text("\n\n".join(lines) + "\n", encoding="utf-8")
     return out
-
-
-def _mix(a: str, b: str, t: float) -> str:
-    from brandlib import hex_to_rgb
-
-    return "#%02X%02X%02X" % tuple(round(x * (1 - t) + y * t) for x, y in zip(hex_to_rgb(a), hex_to_rgb(b)))
 
 
 def _decls(d: dict) -> str:
@@ -66,8 +61,7 @@ def _decls(d: dict) -> str:
 
 def _font_faces(rel: str) -> str:
     faces = [
-        ("Space Grotesk", "SpaceGrotesk-Medium.ttf", 500),
-        ("Space Grotesk", "SpaceGrotesk-Bold.ttf", 700),
+        ("Inter Display", "InterDisplay-Medium.ttf", 500),
         ("Inter", "Inter-Regular.ttf", 400),
         ("Inter", "Inter-Medium.ttf", 500),
         ("Inter", "Inter-SemiBold.ttf", 600),
@@ -85,7 +79,9 @@ def _font_faces(rel: str) -> str:
 
 # ------------------------------------------------------------------ logos
 def wordmark_group(text_color: str, q_color: str):
-    """SVG <g> for 'MingfeiQ' in font units (baseline y=0). Returns (svg, width, cap, ink)."""
+    """SVG <g> for 'MingfeiQ' in font units (baseline y=0). Returns (svg, width, cap, ink).
+
+    The wordmark is Space Grotesk Bold turned into outlines; the TTF ships only for this, not for text."""
     glyphs, width, _upm, cap, ink = text_paths("MingfeiQ", FONTS / "SpaceGrotesk-Bold.ttf", tracking_em=-0.01)
     parts = []
     for ch, d, _x in glyphs:
@@ -158,6 +154,25 @@ def build_logos(t: dict) -> list[Path]:
     return written
 
 
+def build_blocks() -> list[Path]:
+    """The blocks as files, like the logo: the 8 tiles in a row and each layout (guidelines.md, 方块与版式)."""
+    import motif
+
+    out = LOGO / "blocks"
+    out.mkdir(parents=True, exist_ok=True)
+    unit, gap = 100, 24
+    tiles = [sh for i in range(len(motif.GLYPHS)) for sh in motif.tile(i * (unit + gap), 0, unit, i, motif.colour("primary"))]
+    files = {"tiles.svg": motif.draw(tiles, 8 * unit + 7 * gap, unit, cls="blocks")}
+    for name, corner in (("field", "tr"), ("step", "br"), ("diagonal", "tr")):
+        files[f"{name}.svg"] = motif.svg(name, unit, corner, cls="blocks")
+    written = []
+    for name, svg in files.items():
+        p = out / name
+        p.write_text(svg.replace(' aria-hidden="true"', "") + "\n", encoding="utf-8")
+        written.append(p)
+    return written
+
+
 def export_pngs() -> None:
     """Rasterise SVGs with headless Chromium (transparent background)."""
     from htmlkit import fence, launch
@@ -198,7 +213,7 @@ def export_pngs() -> None:
 if __name__ == "__main__":
     tokens = load_tokens()
     print("css  ", build_css(tokens).relative_to(BRAND.parent))
-    for p in build_logos(tokens):
+    for p in build_logos(tokens) + build_blocks():
         print("logo ", p.relative_to(BRAND.parent))
     export_pngs()
     print("png  ", PNG.relative_to(BRAND.parent))

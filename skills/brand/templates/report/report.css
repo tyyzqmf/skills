@@ -1,14 +1,15 @@
 /* Hallmark · checked: 2026-11-30 · genre: modern-minimal (inferred: a consultant's reports and brand guide, brand locked in tokens.json)
  * floor: 0 FAIL · fixed: 109 FAIL and 58 REFLEX across 3 pages (7a, 19, 26a, 26b, 34, 38i, 40, 47b, 48, 50, 54, 63, 64, 67, 72) · structural: printed, not rebuilt (44c, 59, 77, 79)
  * built: the project · redesign: polish · v2.0.0 */
-/* Hallmark · waive 38iii · one .hl word, once per page, in the cover h1 only · the brand rule driven by tokens.json colours one word in the cover title and keeps every other heading one colour */
-/* Hallmark · dismissed 40 · th renders #1F4D3F on #EFF3F2 at 8.6:1 and .dont span #C4472D on #FFFFFF at 4.9:1; the static read took --mq-primary-text and --mq-surface from the dark block */
 /* Hallmark · dismissed 41 · blockquote and .bg-dark set color; blockquote sits on the light --mq-tint, the L 23% value is the [data-theme="dark"] tint */
 /* Hallmark · reworded "中性色：浅色模式 / 深色模式" to "浅色和深色中性色" · copy_lint colon-reveal names colon headings */
 /* Hallmark · dismissed F18 · data-slot="card-header" and data-slot="card-title" are the shadcn Card around each chart: shadcn marks its component parts with data-slot, and these hold the chart title text, not an image */
-/* Hallmark · waive 80 · section.cover svg.art draws only the MingfeiQ logo mark on grid paper and flat brand panels, generated from the title by scripts/motif.py · the brand owner chose the logo mark as the cover graphic of every MingfeiQ report, and a logo is what this SVG draws */
+/* Hallmark · waive 80 · section.cover svg.art draws the fixed field of MingfeiQ blocks from scripts/motif.py, tiles grown from the logo mark · the brand owner chose these blocks as the cover graphic of every MingfeiQ report and deck, the same on each one */
+/* Hallmark · waive 64 · .kicker sets kickers in JetBrains Mono · the brand guide (v2, 字体) gives labels such as kickers, dates and page numbers their own mono face, sparingly, as the third role of the type family */
 /* MingfeiQ report stylesheet (A4 PDF + web). Colours and fonts come from tokens.css. */
 @import url("../../tokens/tokens.css");
+/* the type family's third role, the mono labels (guidelines.md, 字体), named the way Hallmark reads type roles */
+:root { --font-outlier: var(--mq-font-mono); }
 
 @page { size: A4; }
 * { box-sizing: border-box; }
@@ -35,19 +36,16 @@ body {
   background: var(--mq-surface); color: var(--mq-fg);
 }
 .cover .logo { height: 9mm; align-self: flex-start; }
-.cover .art { position: absolute; left: 0; bottom: 0; width: 100%; height: 34%; display: block; }  /* scripts/motif.py, seeded by the title */
+.cover .art { position: absolute; right: 0; bottom: 0; width: 105mm; height: 105mm; display: block; }  /* scripts/motif.py: the field of blocks, 4 tiles of 210/8 mm */
 .cover .titles { margin-top: 52mm; max-width: 140mm; }
-.cover .kicker { color: var(--mq-primary-text); }
 .cover h1 {
-  font-family: var(--mq-font-display); font-weight: 700; font-size: 34pt; line-height: 1.15;
-  letter-spacing: -0.01em; margin: 5mm 0 0; text-align: left;
+  font-family: var(--mq-font-display); font-weight: 500; font-size: 34pt; line-height: 1.1;
+  letter-spacing: -0.015em; margin: 5mm 0 0; text-align: left;
 }
-.cover h1 .hl { color: var(--mq-primary); }
 .cover .subtitle { margin-top: 6mm; font-size: 13pt; line-height: 1.5; color: var(--mq-muted); text-align: left; }
 /* the meta sits in the flow at the foot of the text area, above the art: long titles push it, never cover it */
 .cover .meta { margin-top: auto; padding-top: 8mm; color: var(--mq-fg); font-size: 9pt; line-height: 1.9; text-align: left; }
-.cover { padding-bottom: calc(101mm + 10mm); }  /* 101mm = the art's 34% of 297mm */
-.cover .art-narrow { display: none; }
+.cover { padding-bottom: calc(105mm + 10mm); }  /* 105mm = the art's height */
 .cover .meta b { font-weight: 400; color: var(--mq-muted); display: inline-block; min-width: 14mm; }
 
 .cover.dark { background: var(--mq-bg); color: var(--mq-fg); }  /* data-theme="dark" swaps the --mq-* vars */
@@ -55,27 +53,28 @@ body {
 
 /* ---------------------------------------------------------------- body */
 main { counter-reset: h1; }
-.kicker { font-weight: 600; font-size: 9pt; color: var(--mq-primary-text); }
-main h1, main h2, main h3, .cover h1 { font-family: var(--mq-font-display); font-weight: 700; text-align: left; break-after: avoid; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+.kicker { font-family: var(--mq-font-mono); font-weight: 400; font-size: 8.5pt; color: var(--mq-muted); }
+main h1, main h2, main h3, .cover h1 { font-family: var(--mq-font-display); font-weight: 500; text-align: left; break-after: avoid; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
 main h1 {
-  counter-increment: h1; font-size: 20pt; line-height: 1.3; margin: 0 0 6mm; padding-top: 2mm;
+  counter-increment: h1; font-size: 20pt; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 6mm; padding-top: 2mm;
   break-before: page;
 }
 main > h1:first-child { break-before: auto; }
 main h1::before {
   content: counter(h1, decimal-leading-zero) "\3000";  /* the section number sits inline, at the head's own size */
-  font-family: var(--mq-font-mono); font-weight: 500; color: var(--mq-muted);
+  font-family: var(--mq-font-mono); font-weight: 400; letter-spacing: 0; color: var(--mq-muted);
 }
 main h2 { font-size: 14pt; line-height: 1.4; margin: 8mm 0 3mm; }
 main h3 { font-size: 11.5pt; margin: 6mm 0 2mm; }
 p { margin: 0 0 3.2mm; orphans: 2; widows: 2; }
 .lead { font-size: 12pt; line-height: 1.7; color: var(--mq-muted); margin-bottom: 6mm; }
 strong { font-weight: 600; }
-em { font-style: normal; color: var(--mq-primary-text); font-weight: 500; }
-a { color: var(--mq-primary-text); text-decoration: none; border-bottom: 0.5pt solid var(--mq-primary-200); }
-a:hover { border-bottom-color: var(--mq-primary-text); }
+em { font-style: normal; font-weight: 500; }
+/* text is ink or white only: a link is body text with a rule under it */
+a { color: inherit; text-decoration: none; border-bottom: 0.5pt solid currentColor; }
+a:hover { border-bottom-width: 1.5pt; }
 a:active { opacity: .72; }
-:focus-visible { outline: 2px solid var(--mq-primary-text); outline-offset: 2px; transition: none; }
+:focus-visible { outline: 2px solid var(--mq-fg); outline-offset: 2px; transition: none; }
 
 ul, ol { margin: 0 0 3.5mm; padding-left: 5.5mm; }
 li { margin: 0 0 1.2mm; }
@@ -85,26 +84,25 @@ ul > li::before {
   content: ""; position: absolute; left: -5mm; top: 0.72em; width: 1.6mm; height: 1.6mm;
   background: var(--mq-primary);
 }
-ol > li::marker { font-family: var(--mq-font-mono); color: var(--mq-primary-text); font-size: 9pt; }
+ol > li::marker { font-family: var(--mq-font-mono); color: var(--mq-muted); font-size: 9pt; }
 
 blockquote {
   margin: 5mm 0; padding: 4mm 5mm; background: var(--mq-tint); color: var(--mq-fg);
   border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); break-inside: avoid; text-align: left;
 }
 blockquote p { margin: 0; font-size: 11pt; line-height: 1.65; }
-blockquote p:first-child strong:first-child { color: var(--mq-primary-text); margin-right: .4em; }
+blockquote p:first-child strong:first-child { margin-right: .4em; }
 
 table { width: 100%; border-collapse: collapse; margin: 4mm 0 5mm; font-size: 9.5pt; line-height: 1.5; break-inside: avoid; text-align: left; }
-th { background: var(--mq-primary-50); color: var(--mq-primary-text); font-weight: 600; font-size: 8.5pt; padding: 2.2mm 3mm; }
+th { background: var(--mq-tint); color: var(--mq-fg); font-weight: 500; font-size: 8.5pt; padding: 2.2mm 3mm; }
 td { padding: 2.2mm 3mm; border-bottom: 0.5pt solid var(--mq-border); }
-tbody tr:nth-child(even) td { background: var(--mq-bg); }
 /* numbers are set in mono: a right-aligned Markdown column (---:) is a column of numbers */
 td[style*="text-align: right"] { font-family: var(--mq-font-mono); font-size: .92em; font-variant-numeric: tabular-nums; }
 td:first-child, th:first-child { white-space: nowrap; }
 
 /* long links, paths and code wrap instead of running past the column (the build stops on that) */
 main p, main li, main a, main code { overflow-wrap: break-word; }  /* not anywhere: that squeezes table columns */
-code { font-family: var(--mq-font-mono); font-size: .88em; background: var(--mq-bg); padding: .1em .35em; border-radius: var(--mq-radius-sm); }
+code { font-family: var(--mq-font-mono); font-size: .88em; background: var(--mq-tint); padding: .1em .35em; border-radius: var(--mq-radius-sm); }
 pre { background: var(--mq-ink); color: var(--mq-ink-fg); padding: 4mm 5mm; border-radius: var(--mq-radius-md); font-size: 8.5pt; line-height: 1.6; overflow: hidden; break-inside: avoid; text-align: left; white-space: break-spaces; }  /* print can't scroll: long lines wrap */
 pre code { background: none; padding: 0; color: inherit; }
 
@@ -124,7 +122,7 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 /* drawn with figures.Figure: the SVG is the canvas, title and panel, edge to edge (guidelines.md, 配图框架) */
 .mq-figure.framed .mq-figure-img { padding: 0; }
 .mq-figure.framed .mq-figure-img img { width: 100%; max-height: none; border-radius: 0; }
-.fig-no, .cover .meta .num { font-family: var(--mq-font-mono); font-weight: 500; color: var(--mq-fg); }
+.fig-no, .cover .meta .num { font-family: var(--mq-font-mono); font-weight: 400; color: var(--mq-fg); }
 .fig-no { margin-right: .8em; }
 
 /* stat row: <div class="stats"><div><b>38%</b><span>label</span></div>...</div> */
@@ -132,7 +130,7 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 .stats > div { flex: 1; border-top: 0.8mm solid var(--mq-primary); padding-top: 3mm; text-align: left; }
 .stats > div:nth-child(2) { border-color: var(--mq-secondary); }
 .stats > div:nth-child(3) { border-color: var(--mq-accent); }
-.stats b { display: block; font-family: var(--mq-font-display); font-size: 22pt; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats b { display: block; font-family: var(--mq-font-display); font-size: 22pt; line-height: 1.1; font-weight: 500; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
 .stats span { display: block; font-size: 8.5pt; color: var(--mq-muted); margin-top: 1.5mm; line-height: 1.5; }
 
 /* shadcn charts: ```chart blocks become <div class="mq-chart-slot" data-mq-chart> (rendered by charts/dist) */
@@ -142,7 +140,7 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 .swatches { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 3mm; margin: 4mm 0 6mm; break-inside: avoid; }
 .swatches > div { border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); overflow: hidden; text-align: left; line-height: 1.4; padding-bottom: 2mm; }
 .swatches > div::before { content: ""; display: block; height: 16mm; background: var(--c); }
-.swatches b { display: block; font-size: 9pt; padding: 2mm 2.5mm 0; }
+.swatches b { display: block; font-weight: 500; font-size: 9pt; padding: 2mm 2.5mm 0; }
 .swatches code { display: block; background: none; padding: 0.5mm 2.5mm 0; font-size: 8pt; color: var(--mq-muted); }
 .swatches span { display: block; font-size: 7.5pt; color: var(--mq-muted); padding: 1mm 2.5mm 0; }
 .swatches.compact > div::before { height: 9mm; }
@@ -154,11 +152,23 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 .dont { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3mm; margin: 4mm 0 6mm; break-inside: avoid; }
 .dont > div { border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); height: 18mm; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 .dont > div img { height: 4.5mm; }
-.dont > div span { position: absolute; left: 1.5mm; bottom: 1.5mm; border-radius: var(--mq-radius-sm); padding: 0.8mm 2mm; font-size: 7pt; color: var(--mq-danger); background: var(--mq-surface); text-align: left; }
+.dont > div span { position: absolute; left: 1.5mm; bottom: 1.5mm; border-radius: var(--mq-radius-sm); padding: 0.8mm 2mm; font-size: 7pt; color: var(--mq-fg); background: var(--mq-surface); text-align: left; }
 .dont .stretch img { transform: scaleX(1.35); }
 .dont .rotate img { transform: rotate(-12deg); }
 .dont .low { background: var(--mq-secondary); }
 .dont .shadow img { filter: drop-shadow(1mm 1mm 1mm color-mix(in srgb, var(--mq-fg) 55%, transparent)); }
+/* blocks (brand guide, 方块与版式): the tile row, the three layouts with their notes, and blocks used wrong */
+.blocks-panel { margin: 4mm 0 3mm; padding: 6mm; background: var(--mq-tint); border-radius: var(--mq-radius-md); break-inside: avoid; }
+.blocks-panel img { display: block; width: 100%; }
+.layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3mm; margin: 4mm 0 5mm; break-inside: avoid; }
+.layouts > div { border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); overflow: hidden; text-align: left; }
+.layouts img { display: block; height: 30mm; margin: 5mm auto 4mm; max-width: calc(100% - 10mm); }
+.layouts b, .layouts span { display: block; padding: 0 3mm; background: var(--mq-surface); color: var(--mq-fg); }
+.layouts b { padding-top: 2.5mm; font-weight: 500; font-size: 9pt; }
+.layouts span { padding-top: 1mm; padding-bottom: 3mm; font-size: 8pt; line-height: 1.55; color: var(--mq-muted); }
+.dont.blocks > div img { height: 12mm; }
+.dont .crop img { height: 40mm; transform: translate(-18%, 22%); }
+.dont .fade img { opacity: .45; }
 .bg-light { background: var(--mq-bg); } .bg-dark { background: var(--mq-dark-bg); color: var(--mq-dark-fg); } .bg-brand { background: var(--mq-primary); } .bg-white { background: var(--mq-surface); }
 
 /* ---------------------------------------------------------------- web (HTML output) */
@@ -173,13 +183,13 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
   .mq-web .web-header img { height: 22px; }
   .mq-web .cover {
     width: auto; height: auto; min-height: 560px; max-width: 880px; margin: 32px auto 0; padding: 48px 56px 248px;
-    border-radius: var(--mq-radius-lg); border: 1px solid var(--mq-border);
+    border: 1px solid var(--mq-border);  /* square corners: a rounded one would crop the corner tile */
   }
   .mq-web .cover .logo { display: none; }  /* the sticky header already carries the logo */
   .mq-web .cover .titles { margin-top: 72px; }
   .mq-web .cover h1 { font-size: clamp(32px, 5vw, 48px); }
   .mq-web .cover .subtitle { font-size: 19px; }
-  .mq-web .cover .art { height: 200px; }
+  .mq-web .cover .art { width: 200px; height: 200px; }
   .mq-web .cover .meta { margin-top: 40px; padding-top: 0; }
   .mq-web .cover .meta { font-size: 14px; }
   .mq-web .cover .meta b { min-width: 44px; }
@@ -202,8 +212,8 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
       left: calc(50vw - 440px - 32px - 176px); font-size: 13px; line-height: 1.45;
     }
     .mq-web .web-toc a { display: flex; gap: 10px; padding: 9px 0; border: 0; border-top: 1px solid var(--mq-border); color: var(--mq-muted); }
-    .mq-web .web-toc a b { font-family: var(--mq-font-mono); font-weight: 500; }
-    .mq-web .web-toc a:hover, .mq-web .web-toc a[aria-current] { color: var(--mq-primary-text); }
+    .mq-web .web-toc a b { font-family: var(--mq-font-mono); font-weight: 400; }
+    .mq-web .web-toc a:hover, .mq-web .web-toc a[aria-current] { color: var(--mq-fg); }
     .mq-web .web-toc a[aria-current] { font-weight: 600; }
     .mq-web main h1 { scroll-margin-top: 80px; }
   }
@@ -238,6 +248,9 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
   .mq-web .dont > div span { font-size: 12px; padding: 4px 8px; left: 8px; bottom: 8px; }
   .mq-web .dont > div { height: 96px; }
   .mq-web .dont > div img { height: 22px; }
+  .mq-web .layouts b { font-size: 15px; padding: 10px 12px 0; }
+  .mq-web .layouts span { font-size: 13px; padding: 6px 12px 12px; }
+  .mq-web .layouts img { height: 120px; }
   .mq-web .logo-panel > div { height: 120px; }
   .mq-web .logo-panel img { height: 40px; }
   .mq-web .logo-panel .tall img { height: 64px; }
@@ -246,8 +259,6 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
     .mq-web .logo-panel { grid-template-columns: minmax(0, 1fr); }
     .mq-web table { display: block; overflow-x: auto; }
     .mq-web .cover { padding-left: 24px; padding-right: 24px; }
-    .mq-web .cover .art-wide { display: none; }
-    .mq-web .cover .art-narrow { display: block; }
     .mq-web .stats { flex-direction: column; }
   }
 }

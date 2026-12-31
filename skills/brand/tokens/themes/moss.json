@@ -1,14 +1,11 @@
 {
   "$meta": {
     "theme": "04 Moss (deep)",
-    "note": "Overrides merged over tokens.json when MQ_THEME=moss. Outputs go to variants/moss/."
+    "note": "Overrides merged over tokens.json when MQ_THEME=moss. Outputs go to variants/moss/. v2 (2026-12-31): a variant swaps only the signature colour; neutrals, tiles and the other chart colours are the default ones."
   },
   "color": {
     "brand": {
-      "primary": "#2F5E3D",
-      "primary-text": "#2F5E3D",
-      "secondary": "#7E9450",
-      "accent": "#C98A2E"
+      "primary": "#2F5E3D"
     },
     "primary-scale": {
       "50": "#EEF2EF",
@@ -23,37 +20,26 @@
       "900": "#122417"
     },
     "light": {
-      "bg": "#F8F9F8",
-      "surface": "#FFFFFF",
-      "border": "#DEE3DD",
-      "muted": "#5F6F5B",
-      "fg": "#1B2419",
-      "primary": "#2F5E3D",
-      "tint": "#E6ECE8"
+      "primary": "#2F5E3D"
     },
     "dark": {
-      "bg": "#111710",
-      "surface": "#1B231A",
-      "border": "#343F31",
-      "muted": "#97A993",
-      "fg": "#ECEFEC",
-      "primary": "#62956D",
-      "primary-text": "#62956D",
-      "tint": "#152217"
+      "primary": "#62956D"
     },
     "chart": [
       "#2F5E3D",
-      "#7E9450",
-      "#C98A2E",
-      "#4A7BA6",
-      "#B5574A",
-      "#7F867A"
+      "#33589E",
+      "#A8503A",
+      "#6B5320",
+      "#5E46A6",
+      "#5E6863"
     ],
-    "semantic": {
-      "success": "#2F5E3D",
-      "warning": "#C98A1E",
-      "danger": "#C4472D",
-      "info": "#4A7BA6"
-    }
+    "chart-dark": [
+      "#62956D",
+      "#F2C14E",
+      "#6C95EE",
+      "#F0866A",
+      "#A98DEB",
+      "#9AA49F"
+    ]
   }
 }

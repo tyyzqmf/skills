@@ -68,7 +68,7 @@ def _face(font: str, weight: int) -> str:
     if font == "mono":
         return "JetBrainsMono-" + ("Bold" if weight >= 700 else "Medium" if weight >= 500 else "Regular")
     if font == "display":
-        return "SpaceGrotesk-" + ("Bold" if weight >= 600 else "Medium")
+        return "InterDisplay-Medium"  # headings have one weight, 500
     return "Inter-" + {400: "Regular", 500: "Medium", 600: "SemiBold"}.get(weight, "Bold" if weight > 600 else "Regular")
 
 
@@ -144,7 +144,7 @@ class Figure:
         if not 360 <= height <= W * 2 / 3:
             raise SystemExit(f"figure height {height:g}: use 360 to {W * 2 / 3:g} (540 is 16:9)")
         self.title, self.sub, self.takeaway, self.H = title, sub, takeaway, height
-        for s, size, weight, font in ((title, TITLE, 700, "display"), (sub or "", SUB, 400, "body"),
+        for s, size, weight, font in ((title, TITLE, 500, "display"), (sub or "", SUB, 400, "body"),
                                       (takeaway or "", BAND_TEXT, 600, "display")):
             if text_width(s, size, font, weight) > W - 2 * EDGE - 40:
                 raise SystemExit(f"figure: {s!r} is longer than one line; shorten it")
@@ -162,10 +162,10 @@ class Figure:
 
     # -------------------------------------------------------------- primitives
     def text(self, x, y, s, size=16, color=None, weight=400, anchor="start", font="body", halo=False, over=False):
-        """One line of text at baseline y. color: None (fg), "muted", "primary" or a token hex."""
+        """One line of text at baseline y. color: None (fg) or "muted": text is ink only (guidelines.md, 颜色)."""
         if size < MIN_TEXT:
             raise SystemExit(f"figure: text {s!r} is {size:g}; the smallest is {MIN_TEXT}")
-        fill = {None: FG, "muted": MUTED, "primary": PRI}.get(color, color)
+        fill = {None: FG, "muted": MUTED}.get(color, color)
         w = text_width(str(s), size, font, weight)
         x0 = x - (w / 2 if anchor == "middle" else w if anchor == "end" else 0)
         self.texts.append(((x0, y - size * 0.8, x0 + w, y + size * 0.22), str(s), over))
@@ -188,10 +188,10 @@ class Figure:
 
     def box(self, x, y, w, h, name, desc="", tag=None, hot=False) -> Box:
         """A diagram box: bold name, a plain description (wrapped to fit), an optional mono tag at the bottom.
-        hot=True is the one highlight: primary outline, tint fill, primary name."""
+        hot=True is the one highlight: primary outline, tint fill, ink name."""
         if hot:
             self._hot()
-        fill, stroke, sw, nc = (P["50"], PRI, 1.8, "primary") if hot else (ZONE, LINE, 1.2, None)
+        fill, stroke, sw, nc = (P["50"], PRI, 1.8, None) if hot else (ZONE, LINE, 1.2, None)
         self.parts.append(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="8" fill="{fill}" '
                           f'stroke="{stroke}" stroke-width="{sw}"/>')
         self.rects.append(((x, y, x + w, y + h), "box"))
@@ -211,7 +211,7 @@ class Figure:
         if rows:
             self.lines(x + 16, cy + 3, rows, 15, None if hot else "muted")
         if tag:
-            self.text(x + 16, y + h - 13, tag, 15, "primary" if hot else "muted", font="mono")
+            self.text(x + 16, y + h - 13, tag, 15, None if hot else "muted", font="mono")
         return Box(x, y, w, h)
 
     def zone(self, x, y, w, h, label=None) -> Box:
@@ -258,9 +258,9 @@ class Figure:
             self.lines_free.append(((leader[0], leader[1]), (x, y + 6)))
             self.parts.append(f'<line x1="{leader[0]:g}" y1="{leader[1]:g}" x2="{x:g}" y2="{y + 6:g}" '
                               f'stroke="{PRI}" stroke-width="1.3"/>')
-        self.text(x, y, s, 17, "primary", 600, anchor, halo=True)
+        self.text(x, y, s, 17, None, 500, anchor, halo=True)
         if sub:
-            self.text(x, y + 22, sub, 15, "primary", 400, anchor, halo=True)
+            self.text(x, y + 22, sub, 15, None, 400, anchor, halo=True)
 
     def rule(self, x1, y1, x2, y2, dashed=True, color=None):
         """A threshold or reference line (fg, dashed); not checked against text: give labels halo=True."""
@@ -389,15 +389,15 @@ class Figure:
         self.check()
         x0, y0, x1, y1 = self.panel
         head = [f'<rect width="{W}" height="{self.H:g}" fill="{CANVAS}"/>',
-                _txt(W / 2, 54, self.title, TITLE, FG, 700, "middle", "display")]
+                _txt(W / 2, 54, self.title, TITLE, FG, 500, "middle", "display")]
         if self.sub:
             head.append(_txt(W / 2, 86, self.sub, SUB, FG, 400, "middle", "body"))
         head.append(f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="14" fill="{PANEL}"/>')
         if self.takeaway:
             b = y1 - BAND
             head.append(f'<path d="M{x0} {b}H{x1}V{y1 - 14}a14 14 0 0 1-14 14H{x0 + 14}a14 14 0 0 1-14-14Z" '
-                        f'fill="{ACC}" fill-opacity="0.22"/>')
-            head.append(_txt(W / 2, b + 33, self.takeaway, BAND_TEXT, FG, 600, "middle", "display"))
+                        f'fill="{CANVAS}"/>')  # solid: no transparency anywhere (guidelines.md, 颜色)
+            head.append(_txt(W / 2, b + 33, self.takeaway, BAND_TEXT, FG, 500, "middle", "display"))
         defs = (f'<defs><marker id="mq-ch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" '
                 f'orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="{MUTED}" stroke-width="1.6" '
                 f'stroke-linecap="round" stroke-linejoin="round"/></marker></defs>')
@@ -536,7 +536,8 @@ def _plain(svg: str, scale: float = 1) -> str:
 
 
 # ------------------------------------------------------------------ samples drawn with Figure
-NAMES = ["松烟", "灰绿", "暗金", "蓝", "赭红", "灰"]  # the chart colours in order, as guidelines.md names them
+NAMES = ["松烟", "蓝 2", "珊瑚 2", "金 3", "紫 2", "石灰"]  # the chart colours in order, as guidelines.md names them
+NAMES_DARK = ["绿 1", "金 1", "蓝 1", "珊瑚 1", "紫 1", "浅石灰"]  # chart-dark, the same way
 
 
 def flow() -> Figure:
@@ -556,7 +557,7 @@ def flow() -> Figure:
     boxes = []
     for i, (name, desc, tag) in enumerate(steps):
         x = x0 + i * (bw + gap)
-        f.text(x, by - 12, f"第 {i + 1} 步", 15, "primary" if i == 2 else "muted", 500)
+        f.text(x, by - 12, f"第 {i + 1} 步", 15, None if i == 2 else "muted", 500)
         boxes.append(f.box(x, by, bw, bh, name, desc, tag, hot=i == 2))
         if i:
             f.arrow((boxes[i - 1].x1 + 4, by + bh / 2), (x - 4, by + bh / 2))
@@ -591,7 +592,7 @@ def arch() -> Figure:
 
 def scatter() -> Figure:
     """The primary scale: each step's luminance against its contrast with white."""
-    f = Figure("主色色阶从 400 起能在白底上写小字", sub="十级色阶的相对亮度和对白底的对比度")
+    f = Figure("主色色阶从 400 起对白底超过 4.5:1", sub="十级色阶的相对亮度和对白底的对比度")
     x0, y0, x1, y1 = f.area
     ax = Axes(f, (x0 + 56, y0 + 30, x1 - 12, y1 - 56), x=(0, 1), y=(0, 20))
     ax.yticks([0, 5, 10, 15, 20], label="对白底的对比度")
@@ -605,24 +606,26 @@ def scatter() -> Figure:
         if k != "400":
             f.text(ax.X(lum) + 10, ax.Y(cr) - 8, k, 15, "muted", halo=True)
     lum4, cr4 = next((lum, cr) for k, lum, cr in pts if k == "400")
-    f.note(ax.X(lum4) + 46, ax.Y(cr4) - 76, "400 是第一个过线的", sub=f"对白底 {cr4:.1f}:1，能写小字",
+    f.note(ax.X(lum4) + 46, ax.Y(cr4) - 76, "400 是第一个过线的", sub=f"对白底 {cr4:.1f}:1",
            leader=(ax.X(lum4) + 6, ax.Y(cr4) - 8))
     return f
 
 
 def dumbbell() -> Figure:
-    """Each chart colour's contrast on the light and on the dark page background."""
-    f = Figure(f"松烟在深色页面上只有 {contrast(C['chart'][0], C['dark']['bg']):.1f}:1",
-               sub="六个图表色对两种页面背景的对比度；深色页面改用亮松烟")
-    rows = [(n, contrast(c, L["bg"]), contrast(c, C["dark"]["bg"])) for n, c in zip(NAMES, C["chart"])]
+    """Each chart series' contrast: the light colour on the light page, the dark colour on the dark page."""
+    rows = [(f"{i + 1}  {n} / {nd}", contrast(c, L["bg"]), contrast(cd, C["dark"]["bg"]))
+            for i, (n, nd, c, cd) in enumerate(zip(NAMES, NAMES_DARK, C["chart"], C["chart-dark"]))]
+    low = min(min(lt, dk) for _, lt, dk in rows)
+    f = Figure(f"两组图表色对各自的背景都在 {low:.1f}:1 以上",
+               sub="每个系列在浅色页面和深色页面上换一个颜色，所以两种页面上都看得清")
     x0, y0, x1, y1 = f.area
-    ax = Axes(f, (x0 + 70, y0 + 34, x1 - 120, y1 - 56), x=(1, 10))
+    ax = Axes(f, (x0 + 150, y0 + 34, x1 - 120, y1 - 56), x=(1, 14))
     step = (ax.y1 - ax.y0) / (len(rows) - 1)
-    ax.xticks([1, 3, 4.5, 7, 10], grid=True, label="对页面背景的对比度", strong=(4.5,))
+    ax.xticks([1, 3, 4.5, 7, 10, 14], grid=True, label="对页面背景的对比度", strong=(3,))
     f.fill(x0, ax.y0 - 20, x1 - x0, 40, P["50"])
     for i, (n, lt, dk) in enumerate(rows):
         y = ax.y0 + i * step
-        f.text(ax.x0 - 18, y + 5, n, 16, None, 600 if i == 0 else 400, "end")
+        f.text(ax.x0 - 18, y + 5, n, 16, None, 500 if i == 0 else 400, "end")
         f.stick(ax.X(lt), y, ax.X(dk), y)
         f.dot(ax.X(lt), y, 6.5, "solid")
         f.dot(ax.X(dk), y, 6.5, "hollow")
@@ -633,8 +636,11 @@ def dumbbell() -> Figure:
 
 def heatmap() -> Figure:
     """Contrast between every pair of chart colours, binned onto the primary scale."""
-    f = Figure("图表色两两之间大多不到 3:1", sub="所以系列要靠位置和直接标注区分，不能只靠颜色", height=600)
     cols = C["chart"]
+    pairs = [contrast(a, b) for i, a in enumerate(cols) for b in cols[i + 1:]]
+    low = sum(v < 3 for v in pairs)
+    f = Figure(f"图表色两两之间{'都' if low == len(pairs) else '大多' if low > len(pairs) / 2 else '有 %d 对' % low}不到 3:1",
+               sub="所以系列要靠位置和直接标注区分，不能只靠颜色", height=600)
     x0, y0, x1, y1 = f.area
     n = len(cols)
     cell = min((y1 - y0 - 40) / n, 64)

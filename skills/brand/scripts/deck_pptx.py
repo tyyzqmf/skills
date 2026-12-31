@@ -24,8 +24,8 @@ from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(Path(__file__).parent))
 import motif  # noqa: E402
-from brandlib import contrast, load_tokens, logo_dir, width  # noqa: E402
-from deck_html import cover_panel  # noqa: E402
+from brandlib import load_tokens, logo_dir, mix, width  # noqa: E402
+from deck_html import CARD_COLOURS, blocks, stat_pt  # noqa: E402
 from htmlkit import ChartRenderer, normalize_chart  # noqa: E402
 
 T = load_tokens()
@@ -39,9 +39,9 @@ SW, SH = LAY["size-in"]
 MX = LAY["margin-in"]["x"]
 CW = SW - 2 * MX  # content width
 
-LIGHT = {**C["light"], "primary": C["brand"]["primary"], "primary_text": C["brand"]["primary-text"],
-         "logo": LOGO_PNG / "logo@1200.png"}
-DARK = {**C["dark"], "primary_text": C["dark"]["primary"], "logo": LOGO_PNG / "logo-on-dark@1200.png"}
+LIGHT = {**C["light"], "primary": C["brand"]["primary"], "logo": LOGO_PNG / "logo@1200.png"}
+DARK = {**C["dark"], "logo": LOGO_PNG / "logo-on-dark@1200.png"}
+CHART_MUTED = mix(C["light"]["fg"], C["light"]["bg"], 0.8)  # as --mq-chart-muted in tokens.css
 
 
 def strip_marks(s: str) -> str:
@@ -58,8 +58,12 @@ def font_family(role: str) -> tuple[str, str]:
     return f["latin"], f.get("cjk", F["body"]["cjk"])
 
 
-def style_run(run, role: str, size: float, color: str, bold: bool = False, tracking: float = 0.0):
+def style_run(run, role: str, size: float, color: str, bold: bool = False, tracking: float = 0.0, weight: int = 0):
+    """bold sets weight 700. weight 500 has no switch in PowerPoint, so it names the Medium faces instead
+    (Inter Display Medium, Noto Sans SC Medium), which setup.sh installs."""
     latin, cjk = font_family(role)
+    if weight == 500 and not bold:
+        latin, cjk = f"{latin} Medium", f"{cjk} Medium"
     run.font.size = Pt(size)
     run.font.bold = bold
     run.font.color.rgb = rgb(color)
@@ -86,27 +90,26 @@ def textbox(slide, x, y, w, h, *, anchor=MSO_ANCHOR.TOP):
     return tb, tf
 
 
-def add_runs(p, line, role: str, size: float, color: str, bold=False, highlight=None, tracking=0.0):
-    """Runs for one paragraph; [[...]] segments take `highlight` (or `color` when none is given)."""
-    for k, chunk in enumerate(re.split(r"\[\[(.+?)\]\]", str(line))):
-        if chunk:
-            r = p.add_run()
-            r.text = chunk
-            style_run(r, role, size, (highlight or color) if k % 2 else color, bold, tracking)
+def add_runs(p, line, role: str, size: float, color: str, bold=False, tracking=0.0, weight=0):
+    """Runs for one paragraph. Text is ink or white only, so [[...]] marks are dropped, not coloured."""
+    r = p.add_run()
+    r.text = strip_marks(line)
+    style_run(r, role, size, color, bold, tracking, weight)
 
 
 def text(slide, x, y, w, h, content, style: str, color: str, *, align=PP_ALIGN.LEFT,
-         anchor=MSO_ANCHOR.TOP, size=None, bold=None, highlight=None, font=None):
-    """content: str (\\n = new paragraph). Segments wrapped in [[...]] get `highlight` color."""
+         anchor=MSO_ANCHOR.TOP, size=None, bold=None, font=None, weight=None):
+    """content: str (\\n = new paragraph), in the size, weight, leading and tracking of TY[style]."""
     st = TY[style]
     size = size or st["size"]
-    bold = st["weight"] >= 600 if bold is None else bold
+    weight = st["weight"] if weight is None else weight
+    bold = weight >= 600 if bold is None else bold
     tb, tf = textbox(slide, x, y, w, h, anchor=anchor)
     for i, line in enumerate(str(content).split("\n")):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
         p.line_spacing = st["line"]
-        add_runs(p, line, font or st["font"], size, color, bold, highlight, st.get("tracking", 0))
+        add_runs(p, line, font or st["font"], size, color, bold, st.get("tracking", 0), weight)
     return tb
 
 
@@ -125,12 +128,11 @@ def bullets(slide, x, y, w, h, items, th, size=None):
         etree.SubElement(bu_clr, qn("a:srgbClr")).set("val", th["primary"].lstrip("#"))
         etree.SubElement(ppr, qn("a:buFont")).set("typeface", "Arial")
         etree.SubElement(ppr, qn("a:buChar")).set("char", "■")
-        hl = th["primary_text"]
         if isinstance(item, dict):  # {"title": ..., "text": ...}
-            add_runs(p, f'{item["title"]}  ', "body", size, th["fg"], True, hl)
-            add_runs(p, item.get("text", ""), "body", size, th["muted"], False, hl)
+            add_runs(p, f'{item["title"]}  ', "body", size, th["fg"], True)
+            add_runs(p, item.get("text", ""), "body", size, th["muted"])
         else:
-            add_runs(p, item, "body", size, th["fg"], False, hl)
+            add_runs(p, item, "body", size, th["fg"])
     return tb
 
 
@@ -151,9 +153,10 @@ def rect(slide, x, y, w, h, fill, line=None, shape=MSO_SHAPE.RECTANGLE):
     return s
 
 
-def draw_motif(slide, seed: str, x0: float, y0: float, w: float, h: float, dark: bool):
-    """motif.shapes() as native shapes, in inches, so the PPT cover matches the HTML and PDF one."""
-    for sh in motif.shapes(seed, w, h, dark):
+def draw_motif(slide, kind: str):
+    """A slide type's blocks (deck_html.blocks) as native shapes, so the PPT matches the HTML and PDF."""
+    items, x0, y0, _w, _h = blocks(kind)
+    for sh in items:
         if sh[0] == "rect":
             _, x, y, rw, rh, fill = sh
             rect(slide, x0 + x, y0 + y, rw, rh, fill)
@@ -169,6 +172,15 @@ def draw_motif(slide, seed: str, x0: float, y0: float, w: float, h: float, dark:
             shp = fb.convert_to_shape()
             shp.fill.solid(); shp.fill.fore_color.rgb = rgb(sh[2])
             shp.line.fill.background(); shp.shadow.inherit = False
+
+
+def bottom_border(cell, color: str, width_pt: float = 0.75):
+    """A thin rule under a table cell, as the HTML table's border-bottom."""
+    tc_pr = cell._tc.get_or_add_tcPr()
+    ln = etree.SubElement(tc_pr, qn("a:lnB"), w=str(int(Pt(width_pt))), cmpd="sng")
+    fill = etree.SubElement(ln, qn("a:solidFill"))
+    etree.SubElement(fill, qn("a:srgbClr")).set("val", color.lstrip("#"))
+    tc_pr.insert(0, ln)  # borders come before the cell fill in CT_TableCellProperties
 
 
 def background(slide, color):
@@ -208,8 +220,8 @@ class Deck:
 
     def heading(self, s, th, d, y=1.15):
         if d.get("kicker"):
-            text(s, MX, y, CW, 0.3, d["kicker"], "kicker", th["primary_text"])
-        text(s, MX, y + 0.32, CW, 1.0, d["title"], "title", th["fg"], highlight=th["primary_text"])
+            text(s, MX, y, CW, 0.3, d["kicker"], "kicker", th["muted"])
+        text(s, MX, y + 0.32, CW, 1.0, d["title"], "title", th["fg"])
         return y + 1.45
 
     def save(self, out: Path):
@@ -220,16 +232,12 @@ class Deck:
 def s_cover(deck, d, idx):
     th = DARK
     s = deck.new(th)
-    pw = SW * LAY["cover-panel-ratio"]
-    art_w, art_h = cover_panel(bool(d.get("panel_text")))
-    draw_motif(s, d["title"], SW - art_w, 0, art_w, art_h, dark=True)
-    if art_h < SH:  # the solid strip that carries panel_text
-        rect(s, SW - art_w, art_h, art_w, SH - art_h, C["brand"]["primary"])
+    draw_motif(s, "cover")
     picture_h(s, th["logo"], MX, 0.6, 0.34)
-    lw = SW - pw - MX - 0.6
+    lw = 7.0  # as .t-cover .main in deck.css, clear of the blocks
     if d.get("kicker"):
-        text(s, MX, 2.35, lw, 0.3, d["kicker"], "kicker", th["primary"])
-    text(s, MX, 2.75, lw, 2.4, d["title"], "display", th["fg"], highlight=th["primary"])
+        text(s, MX, 2.35, lw, 0.3, d["kicker"], "kicker", th["muted"])
+    text(s, MX, 2.75, lw, 2.4, d["title"], "display", th["fg"])
     if d.get("subtitle"):
         text(s, MX, 5.0, lw, 0.8, d["subtitle"], "body", th["muted"])
     if d.get("author"):
@@ -238,7 +246,7 @@ def s_cover(deck, d, idx):
         text(s, MX, SH - 1.0 + (0.3 if d.get("author") else 0), lw, 0.3, d["date"], "meta", th["muted"], size=12,
              font="mono")
     if d.get("panel_text"):
-        text(s, SW - pw + 0.6, SH - 0.95, pw - 1.2, 0.4, d["panel_text"], "meta", "#FFFFFF")
+        text(s, SW - MX - 4.2, SH - 1.0, 4.2, 0.4, d["panel_text"], "meta", th["muted"], size=12, align=PP_ALIGN.RIGHT)
 
 
 def s_agenda(deck, d, idx):
@@ -253,20 +261,22 @@ def s_agenda(deck, d, idx):
         c, r = divmod(i, per)
         x, y = MX + c * (cw + 0.6), y0 + 0.2 + r * 0.95
         rect(s, x, y, cw, 0.012, th["border"])
-        text(s, x, y + 0.2, 0.9, 0.5, f"{i + 1:02d}", "heading", th["primary"], bold=False, font="mono")
-        text(s, x + 1.0, y + 0.2, cw - 1.0, 0.6, it, "heading", th["fg"], bold=False)
+        text(s, x, y + 0.2, 0.9, 0.5, f"{i + 1:02d}", "heading", th["muted"], font="mono", weight=400)
+        text(s, x + 1.0, y + 0.2, cw - 1.0, 0.6, it, "heading", th["fg"], weight=400)
 
 
 def s_section(deck, d, idx):
+    th = LIGHT
     s = deck.prs.slides.add_slide(deck.blank)
-    background(s, C["brand"]["primary"])
-    picture_h(s, LOGO_PNG / "logo-white@1200.png", MX, 0.42, 0.26)
-    text(s, MX, 1.6, 6, 2.2, d.get("number", f"{idx:02d}"), "stat", "#FFFFFF", size=150)
-    text(s, MX, 4.25, CW * 0.7, 1.2, d["title"], "title", "#FFFFFF", size=44)
+    background(s, th["tint"])
+    draw_motif(s, "section")
+    picture_h(s, th["logo"], MX, 0.42, 0.26)
+    text(s, MX, 1.6, 6, 2.2, d.get("number", f"{idx:02d}"), "stat", th["fg"], size=150)
+    text(s, MX, 4.25, CW * 0.7, 1.2, d["title"], "title", th["fg"], size=44)
     if d.get("subtitle"):
-        text(s, MX, 5.45, CW * 0.6, 0.8, d["subtitle"], "body", C["primary-scale"]["100"])
+        text(s, MX, 5.45, CW * 0.6, 0.8, d["subtitle"], "body", th["muted"])
     text(s, SW - MX - 2.5, 0.47, 2.5, 0.25, f"{idx:02d} / {deck.total:02d}", "meta",
-         C["primary-scale"]["100"], align=PP_ALIGN.RIGHT, font="mono")
+         th["muted"], align=PP_ALIGN.RIGHT, font="mono")
 
 
 def s_bullets(deck, d, idx):
@@ -282,9 +292,9 @@ def s_bullets(deck, d, idx):
         rect(s, nx, ny, nw, nh, th["tint"], th["border"])
         top = 0.3
         if note.get("kicker"):
-            text(s, nx + 0.35, ny + 0.3, nw - 0.6, 0.3, note["kicker"], "kicker", th["primary_text"])
+            text(s, nx + 0.35, ny + 0.3, nw - 0.6, 0.3, note["kicker"], "kicker", th["muted"])
             top = 0.7
-        text(s, nx + 0.35, ny + top, nw - 0.6, nh - top - 0.2, note["text"], "heading", th["fg"], size=20, bold=False)
+        text(s, nx + 0.35, ny + top, nw - 0.6, nh - top - 0.2, note["text"], "heading", th["fg"], size=20, weight=400)
 
 
 def s_cards(deck, d, idx):
@@ -296,16 +306,14 @@ def s_cards(deck, d, idx):
     gap = 0.3
     cw = (CW - gap * (n - 1)) / n
     ch = min(SH - y0 - 1.0, 2.9)  # cards fit their content, like the HTML deck
-    palette = [C["brand"]["primary"], C["brand"]["secondary"], C["brand"]["accent"], C["chart"][3]]
     for i, cd in enumerate(cards):
         x = MX + i * (cw + gap)
-        col = palette[i % len(palette)]
+        col = motif.colour(CARD_COLOURS[i % len(CARD_COLOURS)])
         rect(s, x, y0 + 0.15, cw, ch, th["surface"], th["border"])
         rect(s, x, y0 + 0.15, cw, 0.07, col)
-        label_col = col if contrast(col, th["surface"]) >= 4.5 else th["muted"]  # light accents: bar only
         # the label sits under the title as its meta line, never above it as an eyebrow
         text(s, x + 0.35, y0 + 0.5, cw - 0.7, 0.8, cd["title"], "heading", th["fg"])
-        text(s, x + 0.35, y0 + 1.2, cw - 0.7, 0.3, cd.get("label", f"{i + 1:02d}"), "kicker", label_col)
+        text(s, x + 0.35, y0 + 1.2, cw - 0.7, 0.3, cd.get("label", f"{i + 1:02d}"), "kicker", th["muted"], size=12)
         text(s, x + 0.35, y0 + 1.75, cw - 0.7, ch - 1.8, cd.get("text", ""), "small", th["muted"])
 
 
@@ -340,7 +348,7 @@ def s_chart(deck, d, idx):
     if side:
         x = MX + cw + 0.5
         w = CW - cw - 0.5
-        text(s, x, y0 + 0.4, w, 1.3, side["value"], "stat", th["primary"])
+        text(s, x, y0 + 0.4, w, 1.3, side["value"], "stat", th["fg"], size=72)
         text(s, x, y0 + 1.75, w, 0.5, side["label"], "heading", th["fg"], size=18)
         if side.get("text"):
             text(s, x, y0 + 2.35, w, 2.0, side["text"], "small", th["muted"])
@@ -379,7 +387,7 @@ def style_chart(chart, th, kind, n_series, highlight):
                 ser.marker.format.line.color.rgb = rgb(col)
         else:
             ser.format.fill.solid()
-            ser.format.fill.fore_color.rgb = rgb(C["primary-scale"]["200"] if single else col)
+            ser.format.fill.fore_color.rgb = rgb(CHART_MUTED if single else col)
             if single:
                 pt = ser.points[highlight]
                 pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(th["primary"])
@@ -399,8 +407,8 @@ def s_stat(deck, d, idx):
     th = DARK if d.get("dark", True) else LIGHT
     s = deck.new(th); deck.chrome(s, th, idx)
     if d.get("kicker"):
-        text(s, MX, 1.6, CW, 0.3, d["kicker"], "kicker", th["primary"])
-    text(s, MX, 2.0, CW, 2.2, d["value"], "stat", th["primary"], size=140)
+        text(s, MX, 1.15, CW, 0.3, d["kicker"], "kicker", th["muted"])
+    text(s, MX - 0.06, 1.55, CW, 2.7, d["value"], "stat", th["fg"], size=stat_pt(str(d["value"])))
     text(s, MX, 4.35, CW * 0.75, 1.2, d["label"], "title", th["fg"], size=32)
     if d.get("text"):
         text(s, MX, 5.5, CW * 0.6, 1.0, d["text"], "body", th["muted"])
@@ -411,7 +419,7 @@ def s_quote(deck, d, idx):
     s = deck.new(th); deck.chrome(s, th, idx)
     rect(s, MX, 1.9, 0.08, 3.2, th["primary"])
     text(s, MX + 0.6, 1.8, CW * 0.8, 3.0, d["quote"], "title", th["fg"], size=34, bold=False,
-         anchor=MSO_ANCHOR.MIDDLE, highlight=th["primary_text"], font="body")
+         anchor=MSO_ANCHOR.MIDDLE, font="body", weight=400)
     if d.get("by"):
         text(s, MX + 0.6, 5.3, CW * 0.8, 0.3, d["by"], "small", th["muted"])
 
@@ -441,7 +449,9 @@ def s_table(deck, d, idx):
             cell = tbl.cell(r, c)
             val = d["columns"][c] if r == 0 else d["rows"][r - 1][c]
             cell.fill.solid()
-            cell.fill.fore_color.rgb = rgb(C["primary-scale"]["50"] if r == 0 else (th["surface"] if r % 2 else th["bg"]))
+            cell.fill.fore_color.rgb = rgb(th["tint"] if r == 0 else th["surface"])
+            if r:
+                bottom_border(cell, th["border"])
             cell.margin_left = cell.margin_right = Inches(0.18)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             tf = cell.text_frame
@@ -449,7 +459,7 @@ def s_table(deck, d, idx):
             p.alignment = PP_ALIGN.RIGHT if c in numeric else PP_ALIGN.LEFT
             run = p.add_run(); run.text = str(val)
             if r == 0:
-                style_run(run, "body", 12, th["primary_text"], True)
+                style_run(run, "body", 12, th["fg"], weight=500)
             else:
                 style_run(run, "mono" if c in numeric else "body", 13 if c in numeric else 14, th["fg"],
                           c == 0 and c not in numeric)
@@ -460,8 +470,9 @@ def s_table(deck, d, idx):
 def s_closing(deck, d, idx):
     th = DARK
     s = deck.new(th)
+    draw_motif(s, "closing")
     picture_h(s, th["logo"], MX, 0.6, 0.34)
-    text(s, MX, 2.4, CW, 1.4, d.get("title", "谢谢"), "display", th["fg"], highlight=th["primary"])
+    text(s, MX, 2.4, CW * 0.7, 1.4, d.get("title", "谢谢"), "display", th["fg"])
     if d.get("subtitle"):
         text(s, MX, 3.75, CW * 0.6, 0.8, d["subtitle"], "body", th["muted"])
     for i, line in enumerate(d.get("contacts", [])):
@@ -486,7 +497,7 @@ def apply_theme(prs):
     scheme.set("name", "MingfeiQ")
     slots = {"dk1": C["light"]["fg"], "lt1": "#FFFFFF", "dk2": C["brand"]["secondary"], "lt2": C["light"]["bg"],
              **{f"accent{i + 1}": C["chart"][i] for i in range(6)},
-             "hlink": C["brand"]["primary-text"], "folHlink": C["brand"]["secondary"]}
+             "hlink": C["brand"]["primary"], "folHlink": C["brand"]["secondary"]}
     for name, hexv in slots.items():
         el = scheme.find(f"a:{name}", ns)
         for child in list(el):
@@ -496,11 +507,12 @@ def apply_theme(prs):
     fs.set("name", "MingfeiQ")
     for tag, role in (("a:majorFont", "display"), ("a:minorFont", "body")):
         fe = fs.find(tag, ns)
-        fe.find("a:latin", ns).set("typeface", F[role]["latin"])
-        fe.find("a:ea", ns).set("typeface", F[role]["cjk"])
+        medium = " Medium" if role == "display" else ""  # headings are weight 500 (see style_run)
+        fe.find("a:latin", ns).set("typeface", F[role]["latin"] + medium)
+        fe.find("a:ea", ns).set("typeface", F[role]["cjk"] + medium)
         for f in fe.findall("a:font", ns):
             if f.get("script") in ("Hans", "Hant"):
-                f.set("typeface", F[role]["cjk"])
+                f.set("typeface", F[role]["cjk"] + medium)
     theme_part._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
 
 

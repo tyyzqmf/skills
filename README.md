@@ -8,7 +8,7 @@ MingfeiQ 自己在用的 agent skill，每个 skill 是一个插件，可以装�
 
 | Skill（插件） | 做什么 |
 |---|---|
-| [brand](skills/brand/) | MingfeiQ 品牌视觉体系（墨绿·松烟配色、字体、标志），外加生成文档的工具：一份 JSON 或 Markdown 生成品牌化的 PPT、HTML 和 PDF，图表用 shadcn/ui Chart |
+| [brand](skills/brand/) | MingfeiQ 品牌视觉体系（松烟招牌色、方块、字体、标志），外加生成文档的工具：一份 JSON 或 Markdown 生成品牌化的 PPT、HTML 和 PDF，图表用 shadcn/ui Chart |
 | [artifacts](skills/artifacts/) | agent 产生的 md、html、PPT、PDF、图片、视频自动归档到 S3，每个文件带 AI 写的描述；在一个带密码的网页（Lambda Web Function）上随时搜索、预览，多台开发机共用。还附带这套预览站的搭建方法，在别的项目里做文件列表和预览页时照着用 |
 | [downloading-youtube-videos](skills/downloading-youtube-videos/) | 用 yt-dlp 和 ffmpeg 下载 YouTube 视频或单独导出音频（转成 Apple 设备能放的 m4a），下载后检查文件完整。下载失败时分清两种原因：网络被 YouTube 拦了（服务器 IP 常见），还是解题脚本缺失或过期，并给出对应的解决办法 |
 | [ui-craft](skills/ui-craft/) | 给 Web 产品界面（App、后台、Dashboard）去掉“AI 味”：统一间距、中性底色加一个主色、线性图标代替 emoji、图表和文案精修、中文排版（行高、字距、字体栈、中英文间距），以及交互动效（缓动、时长、按下反馈、弹层起点、转场）。可审查、修改或新建页面，附带检查脚本找出代码里能看出的问题 |
@@ -54,6 +54,6 @@ scripts/check.py                  检查每个 skill 的格式、插件清单是
 ## 许可证
 
 - 代码：[MIT](LICENSE)。
-- 字体：`skills/brand/fonts/` 下的 Space Grotesk、Inter、JetBrains Mono 使用 SIL Open Font License，许可证文件放在字体旁边。
+- 字体：`skills/brand/fonts/` 下的 Inter、Inter Display、JetBrains Mono 和只用来画字标的 Space Grotesk 使用 SIL Open Font License；`setup.sh` 另外下载的思源黑体（Noto Sans SC）也是 SIL Open Font License，许可证文件放在字体旁边。
 - 图表包打包了 React、Recharts 等第三方库，它们的许可证全文见 `skills/brand/charts/dist/THIRD_PARTY_NOTICES.txt`。
 - MingfeiQ 的名称和标志不在 MIT 授权范围内：你可以参考这套代码搭建自己的品牌系统，但请不要把 MingfeiQ 的名称或标志当作自己的品牌使用。

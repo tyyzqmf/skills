@@ -1,7 +1,7 @@
 """Markdown -> on-brand MingfeiQ report as HTML (self-contained web page) and/or A4 PDF.
 
 Used through `mq.py report`. Front matter (optional, between --- lines at the top):
-  title: 企业 AI [[落地]]路线图     ([[...]] = highlighted in brand colour)
+  title: 企业 AI 落地路线图          (text is ink or white only; [[...]] marks no longer change colour)
   subtitle / kicker / author / date / client
   footer: short title for the running footer (defaults to title)
   toc: true                             web version only: a numbered contents list on the left of wide
@@ -23,7 +23,7 @@ A PNG, JPEG, GIF or WebP shows at most half its pixel width, so export at 2x (16
 Every body figure shares one frame: a chart gets it in its card (card.title states the finding), and an
 SVG drawn with scripts/figures.py (Figure) carries it itself, so its card drops the padding. How to draw
 each kind of figure: guidelines.md, 插画与配图; samples in templates/figures/.
-The cover graphic is drawn from the title (scripts/motif.py): the same title gives the same cover.
+The cover carries the field of blocks (scripts/motif.py), the same on every report.
 
 Build only sources you trust: HTML inside the Markdown (needed for blocks such as .stats) is
 copied into the output as written, scripts included. Images must be files in the report's folder.
@@ -51,6 +51,7 @@ from brandlib import BRAND, load_tokens, logo_dir, token_placeholders, width
 from htmlkit import chart_slot, check_overflow, fence, hl, launch, page, strip_hl, wait_for_charts
 
 REPORT_CSS = BRAND / "templates" / "report" / "report.css"
+COVER_TILE_MM = 210 / 8  # one tile of the cover's field: four of them fill half the page width
 TITLE_WIDTH = 56  # a chart figure's title on one line: about 28 Chinese characters fit the PDF column and the web card
 
 
@@ -226,11 +227,8 @@ def number_figures(body: str) -> str:
 
 
 def cover_html(meta: dict, mode: str, web: bool = False) -> str:
-    """The cover: logo, titles, meta, and the title-seeded motif across the bottom (A4 mm or web px)."""
-    seed, dark = meta.get("title", ""), mode == "dark"
-    # web: a wide cut for the 880 px cover and a narrow one for phones, so neither crops the marks
-    art = (motif.svg(seed, 880, 200, dark, cls="art art-wide") + motif.svg(seed, 390, 200, dark, cls="art art-narrow")
-           if web else motif.svg(seed, 210, 101, dark, cls="art"))
+    """The cover: logo, titles, meta, and the field of blocks in the bottom-right corner (A4 mm or web px)."""
+    art = motif.svg("field", 50 if web else COVER_TILE_MM, "br", cls="art")
     logo = logo_dir() / ("logo-on-dark.svg" if mode == "dark" else "logo.svg")
     labels = {"client": "客户", "author": "作者", "date": "日期"}
     meta_html = "<br>".join(f"<b>{labels[k]}</b>" + (f'<span class="num">{html.escape(meta[k])}</span>' if k == "date"
@@ -311,7 +309,7 @@ def header_footer(meta: dict) -> tuple[str, str]:
     header = (f'<div style="{base}padding-bottom:3mm;border-bottom:0.5px solid {t["light"]["border"]}">'
               f'{logo_svg}<span>{html.escape(meta.get("kicker", ""))}</span></div>')
     footer = (f'<div style="{base}"><span>{footer_title}</span>'
-              f'<span style="color:{t["brand"]["primary-text"]};font-family:{tokens["font"]["mono"]["stack"]}">'
+              f'<span style="color:{t["light"]["muted"]};font-family:{tokens["font"]["mono"]["stack"]}">'
               f'<span class="pageNumber"></span>'
               f' / <span class="totalPages"></span></span></div>')
     return header, footer

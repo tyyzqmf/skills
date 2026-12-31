@@ -9,25 +9,40 @@ import tempfile
 from pathlib import Path
 
 import motif
-from brandlib import BRAND, contrast, load_tokens, logo_dir
+from brandlib import BRAND, load_tokens, logo_dir, width
 from htmlkit import chart_slot, fence, hl, launch, page, strip_hl, wait_for_charts
 
 DECK_CSS = BRAND / "templates" / "deck" / "deck.css"
 T = load_tokens()
 C = T["color"]
-PANEL_TEXT_H = 150  # px: the solid strip under the cover motif that carries panel_text
-PANEL_W = 1280 * T["layout"]["slide"]["cover-panel-ratio"]  # px: the cover panel, as wide as in PPTX
+SW, SH = T["layout"]["slide"]["size-in"]
+CW = SW - 2 * T["layout"]["slide"]["margin-in"]["x"]
+# Which layout of blocks each slide type carries (guidelines.md, 方块与版式): layout, tile side in inches, corner.
+BLOCKS = {"cover": ("field", 1.2, "tr"), "section": ("step", 1.0, "br"), "closing": ("diagonal", 1.2, "tr")}
+CARD_COLOURS = ("primary", "blue-2", "gold-1", "coral-2")  # cards' top edges, in order
 
 
-def cover_panel(panel_text: bool) -> tuple[float, float]:
-    """The cover motif's area in inches. deck_pptx draws the same area, so both get the same shapes."""
-    sw, sh = T["layout"]["slide"]["size-in"]
-    return sw * T["layout"]["slide"]["cover-panel-ratio"], sh - (PANEL_TEXT_H / 96 if panel_text else 0)
+def blocks(kind: str) -> tuple[list[tuple], float, float, float, float]:
+    """A slide type's blocks in inches: shapes in their own box, and the box's x, y, width, height on the
+    slide, pushed into its corner. deck_pptx draws the same shapes, so all three formats match."""
+    name, unit, corner = BLOCKS[kind]
+    items, w, h = motif.layout(name, unit, corner)
+    return items, SW - w, (0 if corner == "tr" else SH - h), w, h
 
 
-def _logo(dark: bool, white: bool = False) -> str:
-    name = "logo-white.svg" if white else ("logo-on-dark.svg" if dark else "logo.svg")
-    return (logo_dir() / name).as_uri()
+def blocks_svg(kind: str) -> str:
+    items, x, y, w, h = blocks(kind)
+    return motif.draw(items, w, h, cls="abs blocks").replace(
+        "<svg ", f'<svg style="left:{x * 96:g}px;top:{y * 96:g}px;width:{w * 96:g}px;height:{h * 96:g}px" ', 1)
+
+
+def stat_pt(value: str) -> float:
+    """A stat's size in points: 200 for a few characters, smaller as it grows, so it fits the slide."""
+    return min(T["type"]["slide-pt"]["stat"]["size"], round(CW * 72 * 0.9 / (max(width(value), 1) * 0.62)))
+
+
+def _logo(dark: bool) -> str:
+    return (logo_dir() / ("logo-on-dark.svg" if dark else "logo.svg")).as_uri()
 
 
 class Ctx:
@@ -59,11 +74,8 @@ def slide(cls: str, inner: str) -> str:
 def s_cover(c: Ctx, d, i):
     meta = "".join(f'<span{cls}>{html.escape(x)}</span>'
                    for x, cls in ((d.get("author"), ""), (d.get("date"), ' class="mono"')) if x)
-    art_h = 720 - (PANEL_TEXT_H if d.get("panel_text") else 0)
-    art = motif.svg(d["title"], *cover_panel(bool(d.get("panel_text"))), dark=True, cls="abs cover-art")
     return slide("t-cover dark", (
-        art.replace('<svg ', f'<svg style="width:{PANEL_W:g}px;height:{art_h}px" ', 1)
-        + (f'<div class="abs panel" style="width:{PANEL_W:g}px;height:{PANEL_TEXT_H}px"></div>' if d.get("panel_text") else "")
+        blocks_svg("cover")
         + f'<img class="abs logo" src="{_logo(True)}" alt="MingfeiQ">'
         + '<div class="abs main">'
         + (f'<div class="k">{hl(d["kicker"])}</div>' if d.get("kicker") else "")
@@ -84,8 +96,9 @@ def s_agenda(c: Ctx, d, i):
 
 
 def s_section(c: Ctx, d, i):
-    return slide("t-section brand", (
-        f'<img class="abs logo" src="{_logo(True, white=True)}" alt="MingfeiQ">'
+    return slide("t-section paper", (
+        blocks_svg("section")
+        + f'<img class="abs logo" src="{_logo(False)}" alt="MingfeiQ">'
         f'<div class="abs chrome-page meta mono">{i:02d} / {c.total:02d}</div>'
         f'<div class="abs num">{html.escape(str(d.get("number", f"{i:02d}")))}</div>'
         f'<h2 class="abs title ttl">{hl(d["title"])}</h2>'
@@ -105,14 +118,12 @@ def s_bullets(c: Ctx, d, i):
 
 
 def s_cards(c: Ctx, d, i):
-    pal = [(C["brand"]["primary"], "--mq-primary"), (C["brand"]["secondary"], "--mq-secondary"),
-           (C["brand"]["accent"], "--mq-accent"), (C["chart"][3], "--mq-chart-4")]
     cards = ""
     for n, cd in enumerate(d["cards"]):
-        col, var = pal[n % len(pal)]
-        lc = f"var({var})" if contrast(col, C["light"]["surface"]) >= 4.5 else "var(--mq-muted)"
+        key = CARD_COLOURS[n % len(CARD_COLOURS)]
+        col = "var(--mq-primary)" if key == "primary" else f"var(--mq-tile-{key})"  # the tokens.css variables
         # the label sits under the title as its meta line, never above it as an eyebrow
-        cards += (f'<div class="card" style="--c:var({var});--lc:{lc}"><h3 class="heading">{hl(cd["title"])}</h3>'
+        cards += (f'<div class="card" style="--c:{col}"><h3 class="heading">{hl(cd["title"])}</h3>'
                   f'<p class="card-meta">{html.escape(str(cd.get("label", f"{n + 1:02d}")))}</p>'
                   f'<p class="small">{hl(cd.get("text", ""))}</p></div>')
     return slide("t-cards", c.chrome(i, False) + c.head(d) + f'<div class="abs content">{cards}</div>')
@@ -142,7 +153,8 @@ def s_stat(c: Ctx, d, i):
     dark = d.get("dark", True)
     return slide("t-stat" + (" dark" if dark else ""), c.chrome(i, dark)
                  + (f'<div class="abs k">{hl(d["kicker"])}</div>' if d.get("kicker") else "")
-                 + f'<div class="abs stat big">{html.escape(str(d["value"]))}</div>'
+                 + f'<div class="abs stat big" style="font-size:{stat_pt(str(d["value"])) * 4 / 3:g}px">'
+                 f'{html.escape(str(d["value"]))}</div>'
                  + f'<h2 class="abs title lbl">{hl(d["label"])}</h2>'
                  + (f'<p class="abs body txt">{hl(d["text"])}</p>' if d.get("text") else ""))
 
@@ -156,7 +168,8 @@ def s_quote(c: Ctx, d, i):
 def s_closing(c: Ctx, d, i):
     contacts = "<br>".join(html.escape(x) for x in d.get("contacts", []))
     return slide("t-closing dark",
-                 f'<img class="abs logo" src="{_logo(True)}" alt="MingfeiQ">'
+                 blocks_svg("closing")
+                 + f'<img class="abs logo" src="{_logo(True)}" alt="MingfeiQ">'
                  f'<h2 class="abs display">{hl(d.get("title", "谢谢"))}</h2>'
                  + (f'<p class="abs body sub">{hl(d["subtitle"])}</p>' if d.get("subtitle") else "")
                  + f'<div class="abs contacts">{contacts}</div>')

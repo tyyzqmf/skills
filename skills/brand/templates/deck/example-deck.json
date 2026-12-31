@@ -3,7 +3,7 @@
   "slides": [
     {
       "type": "cover",
-      "title": "MingfeiQ\n[[文档系统]]",
+      "title": "MingfeiQ\n文档系统",
       "subtitle": "一份 JSON 或 Markdown，生成 PPT、HTML 和 PDF",
       "author": "MingfeiQ",
       "date": "2026.11"
@@ -37,7 +37,7 @@
       "type": "chart",
       "title": "松烟对白底的对比度最高，{{contrast:color.brand.primary|#FFFFFF}}:1",
       "chart": "bar",
-      "categories": ["松烟", "灰绿", "暗金", "蓝", "赭红", "灰"],
+      "categories": ["松烟", "蓝 2", "珊瑚 2", "金 3", "紫 2", "石灰"],
       "series": [{"name": "对白底的对比度", "values": [{{contrast:color.chart.0|#FFFFFF}}, {{contrast:color.chart.1|#FFFFFF}}, {{contrast:color.chart.2|#FFFFFF}}, {{contrast:color.chart.3|#FFFFFF}}, {{contrast:color.chart.4|#FFFFFF}}, {{contrast:color.chart.5|#FFFFFF}}]}],
       "highlight": 0,
       "labels": true,
@@ -72,13 +72,13 @@
     },
     {
       "type": "chart",
-      "title": "这份演示稿的 13 页里有 7 页是浅色页",
+      "title": "这份演示稿的 13 页里有 7 页是白底页",
       "chart": "pie",
-      "categories": ["浅色页", "深色页", "品牌色页"],
+      "categories": ["白底页", "墨黑页", "米白页"],
       "series": [{"name": "页数", "values": [7, 3, 3]}],
       "center": {"value": "13", "label": "页"},
       "card": {"title": "按页面底色统计页数", "description": "共 13 页"},
-      "takeaway": {"value": "3 页", "label": "深色页", "text": "放封面、重点数字和结尾。品牌色页只用来分章节。"}
+      "takeaway": {"value": "3 页", "label": "墨黑页", "text": "放封面、重点数字和结尾。米白页只用来分章节。"}
     },
     {
       "type": "bullets",
