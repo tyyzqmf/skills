@@ -17,7 +17,7 @@ The user's personal tech and AI consulting brand. Everything they send out shoul
 | Backgrounds | white `{{color.light.bg}}`, paper `{{color.light.tint}}` and ink `{{color.dark.bg}}` only; never a page in the brand colour, no gradients, no transparency |
 | Text | ink `{{color.light.fg}}` or white only, muted text `{{color.light.muted}}` (`{{color.dark.muted}}` on ink); no coloured words, titles stay one colour |
 | Signature 松烟 | `{{color.brand.primary}}`, in every document's blocks; colour lives only in blocks, charts and small marks (bullets, card edges, quote bars) |
-| Blocks | 8 fixed tiles in 16 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
+| Blocks | 8 fixed tiles in the signature colour and 14 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
 | Chart order | on white `{{color.chart.0}}` `{{color.chart.1}}` `{{color.chart.2}}` `{{color.chart.3}}` `{{color.chart.4}}` `{{color.chart.5}}`; on ink `{{color.chart-dark.0}}` `{{color.chart-dark.1}}` `{{color.chart-dark.2}}` `{{color.chart-dark.3}}` `{{color.chart-dark.4}}` `{{color.chart-dark.5}}` |
 | Type | titles Inter Display Medium (500, never bold), body Inter, Chinese 思源黑体 (Noto Sans SC, Medium in titles); JetBrains Mono for kickers, code and numbers that label or count (section, figure and page numbers, dates, table figures) |
 | Logo | `<skill>/logo/` has SVG and PNG; `logo-on-dark` on ink, `mark` for small spaces |

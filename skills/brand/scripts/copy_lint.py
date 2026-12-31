@@ -48,7 +48,7 @@ class Copy:
     headings: list[str] = field(default_factory=list)
     text: list[str] = field(default_factory=list)  # every readable string incl. headings
     eyebrows: list[str] = field(default_factory=list)
-    accented: list[str] = field(default_factory=list)  # [[...]] highlights outside the cover title
+    accented: list[str] = field(default_factory=list)  # [[...]] marks: they no longer colour anything
     stats_blocks: int = 0
     closing: list[str] = field(default_factory=list)
 
@@ -91,6 +91,7 @@ def read_md(src: str, base: Path | None = None) -> Copy:
             f = base / src_
             if f.is_file():
                 svg_copy(f, c)
+    c.accented += [h for h in c.headings if "[[" in h]  # front matter title and # headings
     c.stats_blocks = len(re.findall(r'class="stats"', body))
     for line in body.splitlines():
         s = re.sub(r"<[^>]+>", " ", line)
@@ -122,8 +123,7 @@ def read_deck(spec: dict) -> Copy:
     c = Copy()
     c.text += [str(spec[k]) for k in ("title", "footer") if spec.get(k)]
     for sd in spec.get("slides", []):
-        if sd.get("type") != "cover":
-            c.accented += [str(sd[k]) for k in ("title", "quote") if "[[" in str(sd.get(k, ""))]
+        c.accented += [str(sd[k]) for k in ("title", "quote", "subtitle") if "[[" in str(sd.get(k, ""))]
         for key in ("title", "label", "quote", "value", "number"):
             if sd.get(key):
                 c.text.append(str(sd[key]))
@@ -234,7 +234,7 @@ def lint(c: Copy) -> list[Finding]:
         add("WARN", "eyebrows", f"眉题 {len(c.eyebrows)} 个（预算 2-3）：标题已经说清时不需要眉题", c.eyebrows)
     add("WARN", "eyebrow-caps", "全大写英文眉题：改成中文或删掉", upper)
 
-    add("WARN", "heading-accent", "封面以外的标题里给一个词上色（[[…]]）：标题整句同色，强调放在正文或数字里", c.accented)
+    add("WARN", "heading-accent", "[[…]] 标记：v2 里文字只用墨黑或白，标记不再变色，删掉它", c.accented)
 
     if c.stats_blocks:
         add("WARN", "stat-strip", "数据条：只放有来源的事实，否则把数字写进它要证明的句子里", [f"{c.stats_blocks} 处 .stats"])

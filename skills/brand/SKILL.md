@@ -17,7 +17,7 @@ The user's personal tech and AI consulting brand. Everything they send out shoul
 | Backgrounds | white `#ffffff`, paper `#f3f4f1` and ink `#0e1311` only; never a page in the brand colour, no gradients, no transparency |
 | Text | ink `#0e1311` or white only, muted text `#5e6863` (`#9aa49f` on ink); no coloured words, titles stay one colour |
 | Signature 松烟 | `#1f4d3f`, in every document's blocks; colour lives only in blocks, charts and small marks (bullets, card edges, quote bars) |
-| Blocks | 8 fixed tiles in 16 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
+| Blocks | 8 fixed tiles in the signature colour and 14 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
 | Chart order | on white `#1f4d3f` `#33589e` `#a8503a` `#6b5320` `#5e46a6` `#5e6863`; on ink `#3fb68b` `#f2c14e` `#6c95ee` `#f0866a` `#a98deb` `#9aa49f` |
 | Type | titles Inter Display Medium (500, never bold), body Inter, Chinese 思源黑体 (Noto Sans SC, Medium in titles); JetBrains Mono for kickers, code and numbers that label or count (section, figure and page numbers, dates, table figures) |
 | Logo | `<skill>/logo/` has SVG and PNG; `logo-on-dark` on ink, `mark` for small spaces |

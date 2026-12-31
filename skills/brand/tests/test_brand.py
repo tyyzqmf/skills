@@ -231,7 +231,18 @@ class Fit(unittest.TestCase):
     def test_cover_title_fits_two_lines(self):
         with self.assertRaises(SystemExit):
             self.deck({"type": "cover", "title": "检索服务 v2 上线，P95 延迟降到 310ms，调用量增长 43%"})
-        self.deck({"type": "cover", "title": "MingfeiQ\n[[文档系统]]"})
+        self.deck({"type": "cover", "title": "MingfeiQ\n文档系统"})
+
+    def test_closing_title_fits_one_line(self):
+        with self.assertRaises(SystemExit):
+            self.deck({"type": "closing", "title": "感谢各位的时间，期待下一次合作交流"})
+        self.deck({"type": "closing", "title": "谢谢"})
+
+    def test_highlight_marks_are_flagged_everywhere(self):
+        import copy_lint
+
+        deck = copy_lint.read_deck({"slides": [{"type": "cover", "title": "MingfeiQ [[文档]]"}]})
+        self.assertEqual(deck.accented, ["MingfeiQ [[文档]]"])
 
     def test_card_labels_are_not_counted_as_eyebrows(self):
         import deck_html

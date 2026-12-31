@@ -101,7 +101,7 @@ def check_deck(spec: dict) -> None:
 
 # Big type has fixed slots on the 16:9 grid. Measured in display width (a CJK character counts 2):
 # beyond these the text wraps over the line below it in the PPT. Measured from the slot sizes.
-FIT = {"takeaway": 5, "stat": 9, "cover_line": 16, "cover_lines": 2}
+FIT = {"takeaway": 5, "stat": 9, "cover_line": 16, "cover_lines": 2, "closing": 18}
 
 
 def _check_fit(i: int, kind: str, sd: dict) -> None:
@@ -116,6 +116,8 @@ def _check_fit(i: int, kind: str, sd: dict) -> None:
         stop("takeaway value", tk["value"], FIT["takeaway"], "Keep just the number there and put the unit in the label.")
     if kind == "stat" and width(sd["value"]) > FIT["stat"]:
         stop("value", sd["value"], FIT["stat"], "Keep just the number there and put the unit in the label.")
+    if kind == "closing" and "\n" not in str(sd.get("title", "")) and width(sd.get("title", "")) > FIT["closing"]:
+        stop("title", sd["title"], FIT["closing"], "A closing title is one line; put the rest in the subtitle.")
     if kind == "cover":
         lines = str(sd["title"]).split("\n")
         wrapped = sum(-(-max(width(l), 1) // FIT["cover_line"]) for l in lines)
