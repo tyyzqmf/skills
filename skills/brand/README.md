@@ -39,9 +39,17 @@ $PY scripts/mq.py report report.md -o out/report    # → report.html  report.pd
 $PY scripts/mq.py report report.md -o out/report --cover dark
 ```
 
-报告里单独成行的图片写成 `![说明](图片.png)`，和图表一起按顺序自动编号“图 1、图 2”，方括号里的说明就是图注，不写会停止构建。图片最多按像素宽度的一半显示，所以截图和 PNG 要按 2 倍导出，宽 1680 px 正好铺满图卡。网页版需要目录时，在 front matter 里加 `toc: true`。封面的方块是固定的，每份报告都一样。
+报告里单独成行的图片写成 `![说明](图片.png)`，和图表一起按顺序自动编号“图 1、图 2”，方括号里的说明就是图注，不写会停止构建。图片最多按像素宽度的一半显示，所以截图和 PNG 要按 2 倍导出，宽 1680 px 正好铺满图卡。网页版需要目录时，在 front matter 里加 `toc: true`；写 `web: site` 时网页版是带左侧菜单、一章一屏的站点（品牌规范就是这样）。封面的方块是固定的，每份报告都一样。
 
-**插画和配图**：正文里的图都用同一个框架：底色画布、图里写结论的标题、白色面板，只强调一处。图表用 ```` ```chart ```` 代码块，在报告里自动套上框架，`threshold`、`note`、`conclusion` 三个字段用来在图上标出结论。其他图（散点、流程图、架构图、对话……）用 `scripts/figures.py` 里的 `Figure` 画，保存时会检查字有没有重叠、出界或压线。每类图怎么做写在品牌规范的“插画与配图”一节，[templates/figures/](templates/figures/) 里的样板都是用 `Figure` 画的。
+**数据图和配图**：数据图分两类。功能型图都用同一个框架：底色画布、图里写结论的标题、白色面板，只强调一处。图表用 ```` ```chart ```` 代码块，在报告里自动套上框架，`threshold`、`note`、`conclusion` 三个字段用来在图上标出结论；其他图（散点、流程图、架构图、对话……）用 `scripts/figures.py` 里的 `Figure` 画，保存时会检查字有没有重叠、出界或压线。编辑型数据图是一个大数字加上按数据画的色块，用 ```` ```editorial ```` 代码块（演示稿用 `editorial` 页型），有比较、趋势、占比、大数字四种。每类图怎么做写在品牌规范的“数据可视化”一节。
+
+**方块处理**：头图、社交图和其他平台的封面不用插画，用小方块拼成的方块纹理和方块插画，以及横贯、主视觉两种版式：
+
+```bash
+$PY scripts/mq.py art texture -o hero.png
+$PY scripts/mq.py art spot --object key --size square -o key.svg
+$PY scripts/mq.py art connect --text "一份源文件，三种格式" -o banner.png
+```
 
 只构建你信任的源文件：Markdown 里写的 HTML（包括 `<script>`）会原样进入输出；图片只能引用报告所在文件夹里的图片文件，否则构建会停止。
 
@@ -72,7 +80,7 @@ brand/
 ├── charts/                 ← shadcn 图表组件（React + Recharts），dist/ 是打包好的产物
 ├── templates/deck/         ← 演示样式 deck.css、示例 JSON、页面类型说明
 ├── templates/report/       ← 报告样式 report.css、示例 Markdown
-├── templates/figures/      ← 生成：插画，以及用 Figure 画的流程图、架构图、散点、哑铃、热力图和对话样板
+├── templates/figures/      ← 生成：方块处理样板（纹理、方块插画、横贯、主视觉），以及用 Figure 画的流程图、架构图、散点、哑铃、热力图和对话样板
 ├── variants/<变体>/        ← 生成：各配色变体的标志和示例输出
 ├── scripts/mq.py           ← 生成文档的命令入口
 └── guidelines.md           ← 品牌规范源文件，其中的色值直接引用 token

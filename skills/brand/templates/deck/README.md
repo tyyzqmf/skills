@@ -17,7 +17,7 @@ Spec 结构：
 
 | type | 底色 | 字段 |
 |---|---|---|
-| `cover` | 墨黑 + 拼块方块（右上角） | `title` `kicker` `subtitle` `author` `date` `panel_text` |
+| `cover` | 墨黑 + 拼块方块（右上角），标志在左下角 | `title` `kicker` `subtitle` `author` `date` `panel_text` |
 | `agenda` | 白 | `items[]`（超过 4 项自动分两栏）`title` `kicker` |
 | `section` | 米白 + 阶梯方块（右下角） | `number` `title` `subtitle` |
 | `bullets` | 白（`dark: true` 为墨黑） | `title` `kicker` `bullets[]`（字符串，或 `{title, text}`）`note: {kicker, text}` |
@@ -25,8 +25,23 @@ Spec 结构：
 | `chart` | 白 | 见下方图表字段，另有 `takeaway: {value, label, text}` |
 | `table` | 白 | `columns[]` `rows[][]` `numeric[]`（右对齐的列序号）`source` |
 | `stat` | 墨黑（`dark: false` 为白） | `value` `label` `kicker` `text` |
+| `editorial` | 米白（`dark: true` 为墨黑），铺满整页 | 编辑型数据图：`kind` `value` `label`，以及 `items` `share` `name` `rest` `caption` `colour` `source`，见下方 |
 | `quote` | 白 | `quote` `by` |
-| `closing` | 墨黑 + 对角方块（右上角） | `title` `subtitle` `contacts[]` |
+| `closing` | 墨黑 + 对角方块（右上角），标志在左下角 | `title` `subtitle` `contacts[]` |
+
+## 编辑型数据图（`editorial`）
+
+一个大数字，加上按数据画的色块。和报告 Markdown 里 ```` ```editorial ```` 块的写法相同，几何由 `scripts/editorial.py` 算出，PPTX 里是原生形状。
+
+| `kind` | 画法 | 数据字段 |
+|---|---|---|
+| `compare` | 2 到 3 块等宽色块贴着下边，最后一块是要讲的 | `items: [{name, value}]` |
+| `trend` | 3 到 6 级台阶，按时间顺序 | `items: [{name, value}]` |
+| `part` | 贴着下边的半圆环，180° 是 100% | `share`（0–100）`name` `rest` |
+| `hero` | 大数字压在一块数据说明块上 | `caption`（写在块里）；`label` 写在块的底部 |
+
+- `value` 最多 6 个字符宽，`label` 一行。`dark: true` 换墨黑底；`colour` 换强调色（任一方块色，默认米白底松烟、墨黑底绿 1）。`source` 写在左下角。
+- 数值必须大于 0，色块高度从零开始按比例画；数据不合法、字放不下、标签对比不到 4.5:1 时构建停止。
 
 ## 图表（shadcn/ui Chart）
 

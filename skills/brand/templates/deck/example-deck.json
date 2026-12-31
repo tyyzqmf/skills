@@ -51,6 +51,15 @@
       "text": "WCAG 2.1 AA 的要求。品牌规范里列出的每个颜色组合都按这条线检查过。"
     },
     {
+      "type": "editorial",
+      "kind": "compare",
+      "value": "{{contrast:color.brand.primary|#FFFFFF}}:1",
+      "label": "松烟对白底的对比度，正文只要 4.5:1",
+      "items": [{"name": "正文要求", "value": 4.5}, {"name": "松烟", "value": {{contrast:color.brand.primary|#FFFFFF}}}],
+      "dark": true,
+      "source": "按 WCAG 2.1 的相对亮度公式计算"
+    },
+    {
       "type": "section",
       "number": "03",
       "title": "图表",
@@ -65,20 +74,20 @@
         ["横向柱状图", "hbar", "类别名称较长，或类别超过 8 个"],
         ["堆叠柱状图", "stacked", "看总量和各部分的构成"],
         ["折线图", "line", "看趋势，系列不超过 4 条"],
-        ["面积图", "area", "看累计量随时间的变化"],
+        ["面积图", "area", "看累计量随时间的变化，几个系列就堆叠"],
         ["环形图", "pie", "看占比，扇区不超过 6 个"],
-        ["雷达图", "radar", "两三个对象在多个维度上的对比"]
+        ["雷达图", "radar", "一两个对象在多个维度上的对比"]
       ]
     },
     {
       "type": "chart",
-      "title": "这份演示稿的 13 页里有 7 页是白底页",
+      "title": "这份演示稿的 14 页里有 7 页是白底页",
       "chart": "pie",
       "categories": ["白底页", "墨黑页", "米白页"],
-      "series": [{"name": "页数", "values": [7, 3, 3]}],
-      "center": {"value": "13", "label": "页"},
-      "card": {"title": "按页面底色统计页数", "description": "共 13 页"},
-      "takeaway": {"value": "3 页", "label": "墨黑页", "text": "放封面、重点数字和结尾。米白页只用来分章节。"}
+      "series": [{"name": "页数", "values": [7, 4, 3]}],
+      "center": {"value": "14", "label": "页"},
+      "card": {"title": "按页面底色统计页数", "description": "共 14 页"},
+      "takeaway": {"value": "4 页", "label": "墨黑页", "text": "放封面、重点数字、编辑型数据图和结尾。米白页只用来分章节。"}
     },
     {
       "type": "bullets",

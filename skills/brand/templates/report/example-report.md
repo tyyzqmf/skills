@@ -49,6 +49,13 @@ footer: 品牌色对比度检查
  "source": "按 WCAG 2.1 的相对亮度公式计算"}
 ```
 
+七个浅色方块色正好占十四个方块色的一半：
+
+```editorial
+{"kind": "part", "value": "50%", "label": "的方块色对白底不到 3:1", "share": 50, "name": "不到 3:1", "rest": "到 3:1",
+ "dark": true, "colour": "gold-1", "source": "tokens.json 的 14 个方块色"}
+```
+
 ## 墨黑底
 
 深色页面的背景是墨黑 {{color.dark.bg}}。白底的图表色在这里太暗，所以墨黑底图表换一组亮色，从绿 1 开始。
