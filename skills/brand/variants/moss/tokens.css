@@ -1,7 +1,6 @@
 /* Generated from tokens.json by build_assets.py. Do not edit by hand. */
 
-@font-face { font-family: 'Space Grotesk'; src: url('../../fonts/SpaceGrotesk-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Space Grotesk'; src: url('../../fonts/SpaceGrotesk-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Inter Display'; src: url('../../fonts/InterDisplay-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Inter'; src: url('../../fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Inter'; src: url('../../fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Inter'; src: url('../../fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
@@ -12,9 +11,8 @@
 
 :root {
   --mq-primary: #2F5E3D;
-  --mq-primary-text: #2F5E3D;
-  --mq-secondary: #7E9450;
-  --mq-accent: #C98A2E;
+  --mq-secondary: #33589E;
+  --mq-accent: #F2C14E;
   --mq-primary-50: #EEF2EF;
   --mq-primary-100: #DEE5E0;
   --mq-primary-200: #BCCBC1;
@@ -26,48 +24,72 @@
   --mq-primary-800: #193321;
   --mq-primary-900: #122417;
   --mq-chart-1: #2F5E3D;
-  --mq-chart-2: #7E9450;
-  --mq-chart-3: #C98A2E;
-  --mq-chart-4: #4A7BA6;
-  --mq-chart-5: #B5574A;
-  --mq-chart-6: #7F867A;
-  --mq-success: #2F5E3D;
+  --mq-chart-2: #33589E;
+  --mq-chart-3: #A8503A;
+  --mq-chart-4: #6B5320;
+  --mq-chart-5: #5E46A6;
+  --mq-chart-6: #5E6863;
+  --mq-chart-dark-1: #3FB68B;
+  --mq-chart-dark-2: #F2C14E;
+  --mq-chart-dark-3: #6C95EE;
+  --mq-chart-dark-4: #F0866A;
+  --mq-chart-dark-5: #A98DEB;
+  --mq-chart-dark-6: #9AA49F;
+  --mq-tile-green-1: #3FB68B;
+  --mq-tile-green-2: #C9DCCF;
+  --mq-tile-gold-1: #F2C14E;
+  --mq-tile-gold-2: #C9A24A;
+  --mq-tile-gold-3: #6B5320;
+  --mq-tile-blue-1: #6C95EE;
+  --mq-tile-blue-2: #33589E;
+  --mq-tile-blue-3: #1E3561;
+  --mq-tile-coral-1: #F0866A;
+  --mq-tile-coral-2: #A8503A;
+  --mq-tile-coral-3: #6E2E1F;
+  --mq-tile-violet-1: #A98DEB;
+  --mq-tile-violet-2: #5E46A6;
+  --mq-tile-violet-3: #35255F;
+  --mq-success: #1F4D3F;
   --mq-warning: #C98A1E;
   --mq-danger: #C4472D;
-  --mq-info: #4A7BA6;
-  --mq-font-display: 'Space Grotesk', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mq-info: #4B6F8F;
+  --mq-font-display: 'Inter Display', 'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --mq-font-body: 'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --mq-font-mono: 'JetBrains Mono', 'Noto Sans Mono CJK SC', ui-monospace, monospace;
   --mq-radius-sm: 3px;
   --mq-radius-md: 6px;
   --mq-radius-lg: 10px;
-  --mq-chart-muted: #BCCBC1;
-  --mq-ink: #111710;
-  --mq-ink-fg: #ECEFEC;
+  --mq-chart-muted: #CFD0CF;
+  --mq-ink: #0E1311;
+  --mq-ink-fg: #F3F4F1;
   --mq-on-primary: #FFFFFF;
-  --mq-dark-bg: #111710;
-  --mq-dark-surface: #1B231A;
-  --mq-dark-border: #343F31;
-  --mq-dark-muted: #97A993;
-  --mq-dark-fg: #ECEFEC;
+  --mq-dark-bg: #0E1311;
+  --mq-dark-surface: #171D1A;
+  --mq-dark-border: #2A322E;
+  --mq-dark-muted: #9AA49F;
+  --mq-dark-fg: #F3F4F1;
   --mq-dark-primary: #62956D;
-  --mq-bg: #F8F9F8;
+  --mq-bg: #FFFFFF;
   --mq-surface: #FFFFFF;
-  --mq-border: #DEE3DD;
-  --mq-fg: #1B2419;
-  --mq-muted: #5F6F5B;
-  --mq-tint: #E6ECE8;
+  --mq-border: #DDE1DE;
+  --mq-fg: #0E1311;
+  --mq-muted: #5E6863;
+  --mq-tint: #F3F4F1;
 }
 
 [data-theme="dark"] {
-  --mq-bg: #111710;
-  --mq-surface: #1B231A;
-  --mq-border: #343F31;
-  --mq-fg: #ECEFEC;
-  --mq-muted: #97A993;
+  --mq-bg: #0E1311;
+  --mq-surface: #171D1A;
+  --mq-border: #2A322E;
+  --mq-fg: #F3F4F1;
+  --mq-muted: #9AA49F;
   --mq-primary: #62956D;
-  --mq-primary-text: #62956D;
-  --mq-tint: #152217;
-  --mq-chart-1: #62956D;
-  --mq-chart-muted: #304733;
+  --mq-tint: #171D1A;
+  --mq-chart-1: #3FB68B;
+  --mq-chart-2: #F2C14E;
+  --mq-chart-3: #6C95EE;
+  --mq-chart-4: #F0866A;
+  --mq-chart-5: #A98DEB;
+  --mq-chart-6: #9AA49F;
+  --mq-chart-muted: #4E5250;
 }

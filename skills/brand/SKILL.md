@@ -1,6 +1,6 @@
 ---
 name: brand
-description: MingfeiQ's brand visual system (墨绿·松烟 palette, Space Grotesk / Inter / 思源黑体, the MingfeiQ logo) plus the toolkit that turns one source into an on-brand PPT, HTML and PDF with shadcn charts. Use this whenever the user wants any document, deck, slides, proposal, 提案, 汇报, 演示稿, PPT, 报告, 周报, 白皮书, PDF, one-pager or HTML page that goes out under the MingfeiQ name, or asks for brand colours, logo files, fonts, chart styling or the brand guidelines, even if they don't say "brand" or "MingfeiQ", because the user's documents are always meant to share this look.
+description: MingfeiQ's brand visual system (松烟 signature colour and its blocks, Inter Display / Inter / 思源黑体, the MingfeiQ logo) plus the toolkit that turns one source into an on-brand PPT, HTML and PDF with shadcn charts. Use this whenever the user wants any document, deck, slides, proposal, 提案, 汇报, 演示稿, PPT, 报告, 周报, 白皮书, PDF, one-pager or HTML page that goes out under the MingfeiQ name, or asks for brand colours, logo files, fonts, chart styling or the brand guidelines, even if they don't say "brand" or "MingfeiQ", because the user's documents are always meant to share this look.
 ---
 
 # MingfeiQ brand
@@ -13,20 +13,21 @@ The user's personal tech and AI consulting brand. Everything they send out shoul
 
 | | |
 |---|---|
-| Primary 松烟 | `#1f4d3f` (on dark backgrounds `#3f9d80`) |
-| Secondary 灰绿 / accent 暗金 | `#6e8f82` / `#c9a24a`, for graphics only, never text |
-| Neutrals | light bg `#f7f8f8`, text `#18201d`, muted `#5f736c`; dark bg `#0f1413` |
-| Chart order | `#1f4d3f` `#6e8f82` `#c9a24a` `#4b6f8f` `#b0674e` `#8c928e` |
-| Type | titles Space Grotesk Bold, body Inter, Chinese 思源黑体 (Noto Sans SC); JetBrains Mono for code and for numbers that label or count (section, figure and page numbers, dates, table figures) |
-| Logo | `<skill>/logo/` has SVG and PNG; `logo-on-dark` on dark, `logo-white` on brand green, `mark` for small spaces |
-| Area | about 70% neutral, 20% dark, 10% brand colour, with at most 3 brand-colour accents a page |
-| Figures | one frame for every body figure: tint canvas, a title that states the finding, a white panel, one highlight; numbered 图 1, 图 2 with the source below; charts from ```` ```chart ````, the rest drawn with `scripts/figures.py`; the cover graphic is drawn from the title by `scripts/motif.py` |
+| Four assets | the logo, the type, the colours and the blocks. Use them as the guidelines say and a page is on brand |
+| Backgrounds | white `#ffffff`, paper `#f3f4f1` and ink `#0e1311` only; never a page in the brand colour, no gradients, no transparency |
+| Text | ink `#0e1311` or white only, muted text `#5e6863` (`#9aa49f` on ink); no coloured words, titles stay one colour |
+| Signature 松烟 | `#1f4d3f`, in every document's blocks; colour lives only in blocks, charts and small marks (bullets, card edges, quote bars) |
+| Blocks | 8 fixed tiles in 16 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
+| Chart order | on white `#1f4d3f` `#33589e` `#a8503a` `#6b5320` `#5e46a6` `#5e6863`; on ink `#3fb68b` `#f2c14e` `#6c95ee` `#f0866a` `#a98deb` `#9aa49f` |
+| Type | titles Inter Display Medium (500, never bold), body Inter, Chinese 思源黑体 (Noto Sans SC, Medium in titles); JetBrains Mono for kickers, code and numbers that label or count (section, figure and page numbers, dates, table figures) |
+| Logo | `<skill>/logo/` has SVG and PNG; `logo-on-dark` on ink, `mark` for small spaces |
+| Figures | one frame for every body figure: paper canvas, a title that states the finding, a white panel, one highlight; numbered 图 1, 图 2 with the source below; charts from ```` ```chart ````, the rest drawn with `scripts/figures.py` |
 
 The values above were filled in from `<skill>/tokens/tokens.json` when the skill was built. The full guidelines are `references/brand-guidelines.md`, rendered for people as `<skill>/MingfeiQ-brand-guidelines.pdf`.
 
 ## Making a document
 
-1. **Set up once per machine.** Run `bash <skill>/setup.sh`. It creates a Python venv, installs the dependencies, checks for Chromium, and prints the Python to use. It is idempotent, so run it again whenever you aren't sure. Use that Python for every command below; call it `$PY`.
+1. **Set up once per machine.** Run `bash <skill>/setup.sh`. It creates a Python venv, installs the dependencies, installs the brand fonts into the user's font folder (PPTX finds Inter Display Medium and Noto Sans SC Medium by name), checks for Chromium, and prints the Python to use. It is idempotent, so run it again whenever you aren't sure. Use that Python for every command below; call it `$PY`.
 
 2. **Pick the source format by what the user is making.**
    - Slides, a proposal, a pitch or anything the user calls a PPT: a JSON deck spec. The slide types and chart fields are in `<skill>/templates/deck/README.md`, and `<skill>/templates/deck/example-deck.json` uses every type.
@@ -40,7 +41,7 @@ The values above were filled in from `<skill>/tokens/tokens.json` when the skill
    $PY <skill>/scripts/mq.py deck   deck.json -o out/<name>   # → .pptx .html .pdf
    $PY <skill>/scripts/mq.py report doc.md    -o out/<name>   # → .html .pdf
    ```
-   Big type has fixed slots. A chart's `takeaway.value` holds 5 units of width and a stat slide's `value` holds 9, where a CJK character counts 2. Put the number there and the unit in `label` (`"value": "+14"`, `"label": "检出率提升的百分点"`). A cover title fits 2 lines of about 9 CJK characters; the rest goes in the subtitle.
+   Big type has fixed slots. A chart's `takeaway.value` holds 5 units of width and a stat slide's `value` holds 9, where a CJK character counts 2. Put the number there and the unit in `label` (`"value": "+14"`, `"label": "检出率提升的百分点"`). A cover title fits 2 lines of about 8 CJK characters; the rest goes in the subtitle. A stat is 200 pt for up to 5 characters and shrinks as it grows.
 
    `mq.py` checks the source first, and stops with a message naming the slide or block. It stops on an unknown slide type or field, text too long for its slot, a table row with the wrong cell count, chart values that don't match their categories, and copy that breaks the rules below. Fix the source and build again. Use `--allow-copy` only when the user's own wording trips the copy check, and say so.
 
@@ -58,8 +59,8 @@ The values above were filled in from `<skill>/tokens/tokens.json` when the skill
 These rules are why the documents don't read as machine-made. `mq.py` enforces the countable ones through `scripts/copy_lint.py`.
 
 - **Every number has a source.** Use the user's data, or compute it from tokens with `{{contrast:a|b}}` or `{{color.x.y}}`. When there's no real data, leave the chart or figure out. Never invent clients, cases, percentages or quotes, and never label anything 示例数据 or 仅供参考.
-- **Each title states the conclusion, or names the thing,** with a concrete noun or number. A figure's title (a chart card or a `Figure`) states its finding ("只有松烟和蓝能在白底上写正文", not "图表色对比度"). Don't write slogan shapes: two fragments ("三阶段方法，6 个月见效"), a colon reveal, or "不是……而是……".
-- **Highlight sparingly.** `[[...]]` colours one word, and only in the cover title; content titles stay one colour. Kickers (small labels above a title) are optional, two or three a document at most, and never uppercase English.
+- **Each title states the conclusion, or names the thing,** with a concrete noun or number. A figure's title (a chart card or a `Figure`) states its finding ("这七个方块色对白底都不到 3:1", not "方块色对比度"). Don't write slogan shapes: two fragments ("三阶段方法，6 个月见效"), a colon reveal, or "不是……而是……".
+- **No coloured words.** Text is ink or white; `[[...]]` marks no longer change colour, so don't write them. Kickers (small mono labels above a title) are optional, two or three a document at most, and never uppercase English.
 - **Write facts, not virtue words** (专业, 高效, 用心, 赋能, 闭环 …). The full banned list is in `copy_lint.py`.
 - **Only print contact details the user gave.** Don't invent a domain or an email, and don't end on a slogan; end on a next step or the contacts.
 - **Chinese typography:** a half-width space between Chinese and Latin text or numbers, and full-width Chinese punctuation.
@@ -79,9 +80,9 @@ Pick how to make each figure by what it shows. The guidelines have one row per k
 - **Size:** `Figure` is 960 wide and 540 tall by default (360 to 640), text 15 or more; it fills the 880 px web card and the PDF column. A PNG, JPEG, GIF or WebP shows at most half its pixel width, so export at 2×; 1680 px wide fills the card. Don't add CSS that makes an image or block wider than its column: the build stops when anything sticks out of its column.
 - **Caption:** the title is in the figure, so the `![...]` caption gives the source and any note a reader needs (`![来源：2026 年 11 月的构建日志](build.svg)`); for a `Figure` SVG the report makes the alt text from both.
 
-Illustrations only point at the topic, for places outside this toolkit: article and web page headers, share images, covers on other platforms. Report and deck covers get the generated cover graphic, and the body of a document never gets a decorative illustration. Draw them as flat geometry on grid paper with at most one flat object, like `templates/figures/illus-*.svg` (square 1280 × 1280, wide 2000 × 1125, each composed on its own).
+Illustrations only point at the topic, for places outside this toolkit: article and web page headers, share images, covers on other platforms. Report and deck covers get the blocks, and the body of a document never gets a decorative illustration. Draw them as flat geometry on grid paper with at most one flat object, like `templates/figures/illus-*.svg` (square 1280 × 1280, wide 2000 × 1125, each composed on its own).
 
-The cover graphic (the bottom of a report cover, the right panel of a deck cover) is drawn from the document title, so the same title always gives the same cover. Don't replace it with photos, gradients, 3D renders or generated images, and don't draw robots, brains, glowing circuits, globes or rockets anywhere.
+The blocks (the field on a report or deck cover, the step on a section page, the diagonal on a closing page) are the same on every document, so people learn to recognise them. Don't move, rotate, crop or recolour them, don't put icons or photos in a tile, don't replace them with photos, gradients, 3D renders or generated images, and don't draw robots, brains, glowing circuits, globes or rockets anywhere.
 
 ## Charts
 
@@ -96,7 +97,7 @@ The `chart` field takes `bar`, `hbar`, `stacked`, `line`, `area`, `pie` or `rada
 
 ## Colour variants
 
-The default is 墨绿·松烟. Use a variant only when the user asks for one: put `MQ_THEME=<name>` before the command. The names are the files in `<skill>/tokens/themes/`: `ochre` (the old 赭石 brand), `moss`, `ink-teal` and `ink-dai`.
+The default signature colour is 松烟. Use a variant only when the user asks for one: put `MQ_THEME=<name>` before the command. A variant swaps only the signature colour; the neutrals, the other tile colours and the type stay. The names are the files in `<skill>/tokens/themes/`: `ochre` (the old 赭石 brand), `moss`, `ink-teal` and `ink-dai`.
 
 ## Changing the brand itself
 

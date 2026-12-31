@@ -1,36 +1,48 @@
 ---
-title: MingfeiQ [[品牌]]规范
-subtitle: MingfeiQ 在 PPT、HTML 和 PDF 里使用的颜色、字体、标志、版式和文案规则
-kicker: 品牌规范 v1.4
+title: MingfeiQ 品牌规范
+subtitle: MingfeiQ 在 PPT、HTML 和 PDF 里使用的颜色、字体、标志、方块、版式和文案规则
+kicker: 品牌规范 v2.0
 author: MingfeiQ
 date: 2026.12
-footer: 品牌规范 v1.4
+footer: 品牌规范 v2.0
 ---
 
 目录
 
-- 品牌核心：用色比例
+- 品牌核心：四件识别资产、颜色出现在哪里
 - 标志：版本与文件、使用规则
-- 色彩：品牌色、浅色和深色中性色、主色色阶、图表色序、对比度规则
+- 色彩：中性色、招牌色 松烟、方块色、图表色序、主色色阶、对比度规则、要和不要
 - 字体：字号层级、中文排版
-- 插画与配图：图卡和图号、配图框架、封面图形、插画、正文配图的类型、导出规格
+- 方块与版式：8 个方块、3 种版式、要和不要
+- 插画与配图：图卡和图号、配图框架、插画、正文配图的类型、导出规格
 - 版式：PPT（16:9，13.33 × 7.5 英寸）、PDF（A4）、网页版报告
 - 文案：写法、每份文档的用量上限、禁用词
 - 工具与文件
 
 # 品牌核心
 
-<p class="lead">MingfeiQ 是一个技术与 AI 咨询的个人品牌。这份规范定它在 PPT、HTML 和 PDF 里的颜色、字体、标志和版式。主色是偏青的墨绿 #1f4d3f，叫“松烟”。</p>
+<p class="lead">MingfeiQ 是一个技术与 AI 咨询的个人品牌。这份规范定它在 PPT、HTML 和 PDF 里的样子。品牌靠四件识别资产认出来：标志、字体、颜色和方块。照这份规范用对这四件，做出来的东西就是 MingfeiQ 的。</p>
 
-## 用色比例
+## 四件识别资产
 
-每页的面积大致按 **70 / 20 / 10** 分配：70% 中性色（背景、留白），20% 深色（文字、深色页），10% 品牌色（强调）。
+| 资产 | 是什么 | 在哪一节 |
+|---|---|---|
+| 标志 | 右下角切掉一角的方块，加 MingfeiQ 字标 | 标志 |
+| 字体 | 标题 Inter Display Medium，正文 Inter，标签 JetBrains Mono，中文思源黑体 | 字体 |
+| 颜色 | 白、米白、墨黑做底和字；招牌色松烟 #1f4d3f 加 15 个方块色，只用在图形上 | 色彩 |
+| 方块 | 8 个从标志切角变出来的方块，按 3 种固定版式摆放 | 方块与版式 |
 
-> **规则** 一页上用品牌色强调的地方不超过 3 处，例如一个关键词、一个关键数字和一个图形。
+## 颜色出现在哪里
+
+- 背景只用白、米白和墨黑，不整页铺品牌色。
+- 文字只用墨黑或白，次要文字用石灰。标题里不给词换色。
+- 颜色只出现在方块、图表和细小的图形元素上（条目符号、卡片顶边、引文竖线），所以颜色一出现就是重点。
+- 每份材料都有松烟：PPT 和报告的封面方块里都有它。
+- 不用渐变，不用透明度。
 
 # 标志
 
-<p class="lead">标志由图形标和文字标组成。图形标是一个方块，右下角沿 45° 切掉一个三角形，三角形向右下方移开。文字标用 Space Grotesk Bold，字母 Q 用品牌色。</p>
+<p class="lead">标志由图形标和文字标组成。图形标是一个方块，右下角沿 45° 切掉一个三角形，三角形向右下方移开。文字标是 Space Grotesk Bold 转成的轮廓，字母 Q 用招牌色。标志的形状在 v2 里不变。</p>
 
 <div class="logo-panel">
 <div class="bg-light"><img src="logo/logo.svg" alt="标准组合"></div>
@@ -43,18 +55,19 @@ footer: 品牌规范 v1.4
 
 | 版本 | 文件 | 用途 |
 |---|---|---|
-| 标准组合 | `logo/logo.svg` | 浅色背景，默认首选 |
-| 深色组合 | `logo/logo-on-dark.svg` | 深色背景（#0f1413 等） |
-| 反白组合 | `logo/logo-white.svg` | 品牌色或照片背景 |
+| 标准组合 | `logo/logo.svg` | 白底和米白底，默认首选 |
+| 深色组合 | `logo/logo-on-dark.svg` | 墨黑底（#0e1311） |
+| 反白组合 | `logo/logo-white.svg` | 照片或彩色底，比如头像 |
 | 单色组合 | `logo/logo-black.svg` | 黑白打印、传真、印章 |
 | 图形标 | `logo/mark.svg` | 小尺寸、角标、水印 |
 | 头像 | `logo/png/avatar*.png` | 社交媒体头像、favicon |
+| 方块 | `logo/blocks/*.svg` | 8 个方块和 3 种版式，见“方块与版式” |
 
 ## 使用规则
 
 - **安全距离**：四周留白不小于图形标高度的 50%。
 - **最小尺寸**：组合标志屏幕上高度不小于 16 px，印刷不小于 5 mm；更小时只用图形标。
-- **文字标里的 Q** 始终是品牌色（或与整体同色的单色版），不单独换色。
+- **文字标里的 Q** 始终是招牌色（或与整体同色的单色版），不单独换色。
 
 <div class="dont">
 <div class="stretch"><img src="logo/logo.svg" alt="拉伸后的标志"><span>✕ 拉伸变形</span></div>
@@ -65,33 +78,70 @@ footer: 品牌规范 v1.4
 
 # 色彩
 
-<p class="lead">品牌色 4 个，浅色和深色中性色各 5 个，主色色阶 10 级，图表色 6 个。下面的色值都在构建时从 tokens.json 读取。</p>
+<p class="lead">中性色做底和字，颜色只给图形。中性色浅色和深色各 5 个，招牌色松烟 1 个，方块色 15 个，图表色白底和墨黑底各 6 个。下面的色值都在构建时从 tokens.json 读取。</p>
 
-## 品牌色
-
-<div class="swatches">
-<div style="--c:var(--mq-primary)"><b>松烟 Primary</b><code>#1f4d3f</code><span>标志、标题强调、关键数据、章节页、小号彩色文字（9.6:1）</span></div>
-<div style="--c:var(--mq-dark-primary)"><b>亮松烟 Dark Primary</b><code>#3f9d80</code><span>深色背景上的品牌色（5.6:1）</span></div>
-<div style="--c:var(--mq-secondary)"><b>灰绿 Secondary</b><code>#6e8f82</code><span>第二数据系列、辅助图形，仅用于图形</span></div>
-<div style="--c:var(--mq-accent)"><b>暗金 Accent</b><code>#c9a24a</code><span>点缀线条、关键洞察标记，仅用于图形</span></div>
-</div>
-
-## 浅色和深色中性色
+## 中性色
 
 <div class="swatches compact" style="--cols:5">
-<div style="--c:var(--mq-bg)"><b>bg</b><code>#f7f8f8</code></div>
-<div style="--c:var(--mq-surface)"><b>surface</b><code>#ffffff</code></div>
-<div style="--c:var(--mq-border)"><b>border</b><code>#dee3e1</code></div>
-<div style="--c:var(--mq-muted)"><b>muted</b><code>#5f736c</code></div>
-<div style="--c:var(--mq-fg)"><b>fg</b><code>#18201d</code></div>
-<div style="--c:var(--mq-dark-bg)"><b>bg</b><code>#0f1413</code></div>
-<div style="--c:var(--mq-dark-surface)"><b>surface</b><code>#1a211e</code></div>
-<div style="--c:var(--mq-dark-border)"><b>border</b><code>#333d3a</code></div>
-<div style="--c:var(--mq-dark-muted)"><b>muted</b><code>#91a19c</code></div>
-<div style="--c:var(--mq-dark-fg)"><b>fg</b><code>#eceeed</code></div>
+<div style="--c:var(--mq-bg)"><b>白</b><code>#ffffff</code></div>
+<div style="--c:var(--mq-tint)"><b>米白</b><code>#f3f4f1</code></div>
+<div style="--c:var(--mq-border)"><b>分隔线</b><code>#dde1de</code></div>
+<div style="--c:var(--mq-muted)"><b>石灰</b><code>#5e6863</code></div>
+<div style="--c:var(--mq-fg)"><b>墨黑</b><code>#0e1311</code></div>
+<div style="--c:var(--mq-dark-bg)"><b>墨黑底</b><code>#0e1311</code></div>
+<div style="--c:var(--mq-dark-surface)"><b>墨黑卡片</b><code>#171d1a</code></div>
+<div style="--c:var(--mq-dark-border)"><b>分隔线</b><code>#2a322e</code></div>
+<div style="--c:var(--mq-dark-muted)"><b>浅石灰</b><code>#9aa49f</code></div>
+<div style="--c:var(--mq-dark-fg)"><b>白字</b><code>#f3f4f1</code></div>
 </div>
 
-深色模式下品牌色提亮为 `#3f9d80`（在 #0f1413 上对比度 5.6:1），其余品牌色不变。
+白底放内容页，米白底放章节页、表头和提示框，墨黑底放封面、重点数字和结尾页。
+
+## 招牌色 松烟
+
+<div class="swatches" style="--cols:2">
+<div style="--c:var(--mq-primary)"><b>松烟</b><code>#1f4d3f</code><span>每份材料的方块里都有它；也用于白底图表的第一个系列、条目符号和标志（对白底 9.6:1）</span></div>
+<div style="--c:var(--mq-dark-primary)"><b>墨黑底上的第一色</b><code>#3fb68b</code><span>墨黑底上的条目符号、图表第一个系列、深色标志（对墨黑 7.4:1）</span></div>
+</div>
+
+## 方块色
+
+五个色相，大多分三级，1 级最亮、3 级最深；绿的第 3 级就是松烟。方块里的图形用墨黑或白，构建时按哪个对比度高自动选。
+
+<div class="swatches compact" style="--cols:5">
+<div style="--c:var(--mq-tile-green-1)"><b>绿 1</b><code>#3fb68b</code></div>
+<div style="--c:var(--mq-tile-gold-1)"><b>金 1</b><code>#f2c14e</code></div>
+<div style="--c:var(--mq-tile-blue-1)"><b>蓝 1</b><code>#6c95ee</code></div>
+<div style="--c:var(--mq-tile-coral-1)"><b>珊瑚 1</b><code>#f0866a</code></div>
+<div style="--c:var(--mq-tile-violet-1)"><b>紫 1</b><code>#a98deb</code></div>
+<div style="--c:var(--mq-tile-green-2)"><b>绿 2</b><code>#c9dccf</code></div>
+<div style="--c:var(--mq-tile-gold-2)"><b>金 2</b><code>#c9a24a</code></div>
+<div style="--c:var(--mq-tile-blue-2)"><b>蓝 2</b><code>#33589e</code></div>
+<div style="--c:var(--mq-tile-coral-2)"><b>珊瑚 2</b><code>#a8503a</code></div>
+<div style="--c:var(--mq-tile-violet-2)"><b>紫 2</b><code>#5e46a6</code></div>
+<div style="--c:var(--mq-primary)"><b>松烟</b><code>#1f4d3f</code></div>
+<div style="--c:var(--mq-tile-gold-3)"><b>金 3</b><code>#6b5320</code></div>
+<div style="--c:var(--mq-tile-blue-3)"><b>蓝 3</b><code>#1e3561</code></div>
+<div style="--c:var(--mq-tile-coral-3)"><b>珊瑚 3</b><code>#6e2e1f</code></div>
+<div style="--c:var(--mq-tile-violet-3)"><b>紫 3</b><code>#35255f</code></div>
+</div>
+
+## 图表色序
+
+<div class="swatches compact" style="--cols:6">
+<div style="--c:var(--mq-chart-1)"><b>1 松烟</b><code>#1f4d3f</code></div><div style="--c:var(--mq-chart-2)"><b>2 蓝 2</b><code>#33589e</code></div><div style="--c:var(--mq-chart-3)"><b>3 珊瑚 2</b><code>#a8503a</code></div><div style="--c:var(--mq-chart-4)"><b>4 金 3</b><code>#6b5320</code></div><div style="--c:var(--mq-chart-5)"><b>5 紫 2</b><code>#5e46a6</code></div><div style="--c:var(--mq-chart-6)"><b>6 石灰</b><code>#5e6863</code></div>
+</div>
+
+<div class="swatches compact" style="--cols:6">
+<div style="--c:var(--mq-chart-dark-1)"><b>1 绿 1</b><code>#3fb68b</code></div><div style="--c:var(--mq-chart-dark-2)"><b>2 金 1</b><code>#f2c14e</code></div><div style="--c:var(--mq-chart-dark-3)"><b>3 蓝 1</b><code>#6c95ee</code></div><div style="--c:var(--mq-chart-dark-4)"><b>4 珊瑚 1</b><code>#f0866a</code></div><div style="--c:var(--mq-chart-dark-5)"><b>5 紫 1</b><code>#a98deb</code></div><div style="--c:var(--mq-chart-dark-6)"><b>6 浅石灰</b><code>#9aa49f</code></div>
+</div>
+
+- 上面一行是白底图表的色序，下面一行是墨黑底图表的色序。每个颜色对它的背景都到 3:1，构建时的测试会检查。
+- 所有图表都按 [shadcn/ui Chart](https://ui.shadcn.com/charts) 的官方图表块（基于 Recharts）绘制：图表放在 shadcn 的 Card 里，顶部写标题和说明，底部写数据来源；报告里这张卡片换成配图框架（见“插画与配图”）。支持柱状、折线、面积、环形、雷达五种。HTML 里可以交互，PDF 里是矢量图，PPT 里是同一张图表的高清图片。
+- 多系列按 1→6 顺序取色，超过 6 个系列请合并为“其他”。
+- 单系列图表用 **中性灰打底 + 第一色高亮关键项**，让读者一眼看到结论。
+- 网格线用分隔线色，坐标文字用石灰；图下方注明“来源：…”。
+- **图卡标题写结论**：写“松烟对白底的对比度最高”，不写“图表色对比度”。说明行写范围和单位。
 
 ## 主色色阶
 
@@ -99,66 +149,111 @@ footer: 品牌规范 v1.4
 <div style="--c:var(--mq-primary-50)"><b>50</b></div><div style="--c:var(--mq-primary-100)"><b>100</b></div><div style="--c:var(--mq-primary-200)"><b>200</b></div><div style="--c:var(--mq-primary-300)"><b>300</b></div><div style="--c:var(--mq-primary-400)"><b>400</b></div><div style="--c:var(--mq-primary-500)"><b>500</b></div><div style="--c:var(--mq-primary-600)"><b>600</b></div><div style="--c:var(--mq-primary-700)"><b>700</b></div><div style="--c:var(--mq-primary-800)"><b>800</b></div><div style="--c:var(--mq-primary-900)"><b>900</b></div>
 </div>
 
-50 至 100 用于表头、提示框底色；200 用于图表中的非重点柱；300 用于图形里的次要元素和分组线；400 用于深色背景上的辅助元素；700 至 900 慎用。
-
-## 图表色序
-
-<div class="swatches compact" style="--cols:6">
-<div style="--c:var(--mq-chart-1)"><b>1</b><code>#1f4d3f</code></div><div style="--c:var(--mq-chart-2)"><b>2</b><code>#6e8f82</code></div><div style="--c:var(--mq-chart-3)"><b>3</b><code>#c9a24a</code></div><div style="--c:var(--mq-chart-4)"><b>4</b><code>#4b6f8f</code></div><div style="--c:var(--mq-chart-5)"><b>5</b><code>#b0674e</code></div><div style="--c:var(--mq-chart-6)"><b>6</b><code>#8c928e</code></div>
-</div>
-
-- 所有图表都按 [shadcn/ui Chart](https://ui.shadcn.com/charts) 的官方图表块（基于 Recharts）绘制：图表放在 shadcn 的 Card 里，顶部写标题和说明，底部写数据来源；报告里这张卡片换成配图框架（见“插画与配图”）。支持柱状、折线、面积、环形、雷达五种。HTML 里可以交互，PDF 里是矢量图，PPT 里是同一张图表的高清图片。
-- 多系列按 1→6 顺序取色，超过 6 个系列请合并为“其他”。
-- 单系列图表用 **色阶 200 打底 + 主色高亮关键项**，让读者一眼看到结论。
-- 网格线用 border 色，坐标文字用 muted 色；图下方注明“来源：…”。
-- **图卡标题写结论**：写“松烟对白底的对比度最高”，不写“图表色对比度”。说明行写范围和单位。
+色阶只在图里用：热力图的分档、配图里重点框的底色和图解的分组线。页面背景和文字不用色阶。
 
 ## 对比度规则
 
 | 组合 | 对比度 | 允许用法 |
 |---|---:|---|
-| fg #18201d / bg #f7f8f8 | 15.6 | 所有文字 |
-| muted #5f736c / bg | 4.7 | 次要文字、注释 |
-| 松烟 #1f4d3f / 白 | 9.6 | 标题、强调、小号彩色文字、链接 |
-| 白 / 松烟 #1f4d3f | 9.6 | 章节页、品牌色块上的文字 |
-| 亮松烟 #3f9d80 / 深色 bg | 5.6 | 深色页面上的强调、大数字 |
-| 灰绿 #6e8f82 / 白 | 3.6 | 只用于图形，不用于文字 |
-| 暗金 #c9a24a / 白 | 2.4 | 只用于图形，不用于文字 |
+| 墨黑 #0e1311 / 白 #ffffff | 18.8 | 所有文字 |
+| 石灰 #5e6863 / 白 | 5.8 | 次要文字、注释、页码 |
+| 石灰 #5e6863 / 米白 #f3f4f1 | 5.2 | 章节页和表头上的次要文字 |
+| 白字 #f3f4f1 / 墨黑 #0e1311 | 17.0 | 墨黑页上的所有文字 |
+| 浅石灰 #9aa49f / 墨黑 | 7.3 | 墨黑页上的次要文字 |
+| 松烟 #1f4d3f / 白 | 9.6 | 图形、图表第一个系列；不写字 |
+| 金 1 #f2c14e / 白 | 1.7 | 只做方块底色，不画白底图表 |
+
+正文文字对背景不低于 4.5:1，图形和图表不低于 3:1（WCAG 2.1）。
+
+## 要和不要
+
+- 要：用白、米白或墨黑做底，把颜色留给方块和图表。
+- 要：每份材料的封面上有一组带松烟的方块。
+- 不要：整页铺品牌色，或把品牌色当作文字底色。
+- 不要：彩色字，包括标题里的一个关键词和彩色大数字。
+- 不要：渐变、透明度、半透明叠色。
+- 不要：把对白底不到 3:1 的方块色（比如金 1）用在白底图表上。
 
 # 字体
 
-<p class="lead">三套开源字体（SIL OFL，可免费商用、可嵌入文档），中文统一使用思源黑体。</p>
+<p class="lead">一个字族分三种角色：标题、正文和标签。都是开源字体（SIL OFL，可免费商用、可嵌入文档），中文统一用思源黑体。</p>
 
-| 角色 | 西文 | 中文 | 用途 |
-|---|---|---|---|
-| 标题 Display | Space Grotesk Bold | 思源黑体 Bold | 封面、标题、大数字 |
-| 正文 Body | Inter Regular / SemiBold | 思源黑体 Regular / Medium | 正文、表格、说明 |
-| 等宽 Mono | JetBrains Mono Regular / Medium | 思源黑体 | 代码和命令，以及标记位置和数量的数字：章节号、图号、页码、日期、表格里的数值列 |
+| 角色 | 西文 | 中文 | 字重 | 用途 |
+|---|---|---|---:|---|
+| 标题 Display | Inter Display Medium | 思源黑体 Medium | 500 | 封面、页标题、小标题、大数字 |
+| 正文 Text | Inter Regular | 思源黑体 Regular | 400 | 正文、表格、说明；表头 500，强调 Bold |
+| 标签 Mono | JetBrains Mono Regular | 思源黑体 | 400 | 眉题、日期、页码、章节号、图号、卡片标签、表格里的数值列和代码 |
 
-大数字（数据条、大数字页）仍用标题字体；等宽字只排编号和表格里的数字，不排正文里的数字。
+- 标题只用 Medium，不加粗、不换色，不用全大写英文。字距收紧 1.5%，大数字收紧 3%。
+- 大数字（数据条、大数字页）用标题字体；等宽字只排标签和表格里的数字，不排正文里的数字。
+- PPTX 按名字找字体：标题写成 Inter Display Medium 和 Noto Sans SC Medium。`setup.sh` 会把这些字体装进用户字体目录。
 
 ## 字号层级
 
 | 层级 | PPT（pt） | PDF A4（pt） | 行高 |
 |---|---:|---:|---:|
-| 封面 Display | 54 | 34 | 1.1 |
-| 标题 Title / H1 | 36 | 20 | 1.15 至 1.3 |
+| 封面 Display | 60 | 34 | 1.05 |
+| 标题 Title / H1 | 36 | 20 | 1.1 至 1.3 |
 | 小标题 Heading / H2 | 24 | 14 | 1.25 至 1.4 |
 | 正文 Body | 18 | 10.5 | 1.5 至 1.75 |
 | 注释 Caption | 12 | 8 | 1.4 至 1.5 |
-| 眉题 Kicker（可选） | 14 | 9 | 1.2 |
-| 大数字 Stat | 72 至 140 | 22 | 1.0 |
+| 眉题 Kicker（可选，等宽） | 13 | 8.5 | 1.2 |
+| 大数字 Stat | 最大 200 | 22 | 0.9 |
+
+大数字页一页只放一个数，字符越少字越大：5 个字符以内用 200 pt，字越多越小。写 +28%，不写“增长了百分之二十八”。
 
 ## 中文排版
 
 - 中文与英文、数字之间加半角空格：“提升 38%”、“使用 AI 工具”。
 - 使用全角中文标点；数字、单位、英文用半角。
 - 正文两端对齐，每行约 38 个汉字；段间距约 0.3 行。
-- 强调用 **加粗** 或品牌色，不用下划线、斜体（中文没有真正的斜体）。
+- 强调用 **加粗**，不用彩色字、下划线、斜体（中文没有真正的斜体）。
+
+# 方块与版式
+
+<p class="lead">方块是 MingfeiQ 的招牌图形。8 个方块都从标志的 45° 切角变出来，按 3 种固定版式摆放，每份材料里都长一样，看多了就认得出。方块由 `scripts/motif.py` 画，PPTX、HTML 和 PDF 共用一份几何，不需要手画。</p>
+
+## 8 个方块
+
+<div class="blocks-panel"><img src="logo/blocks/tiles.svg" alt="8 个方块，从左到右：标志、斜角、切角、对开、台阶、半方、折角、菱形"></div>
+
+从左到右：标志、斜角、切角、对开、台阶、半方、折角、菱形。
+
+- 只用直角和 45° 斜边，图形画在方块中间 64% 的范围里。
+- 方块用方块色或松烟铺底，里面的图形用墨黑或白，按对比度高的那个自动选。
+- 单个图形不代表固定含义，不拿来当图标用。
+- 标志方块只放在一组方块的头或尾。
+
+## 3 种版式
+
+<div class="layouts">
+<div class="bg-dark"><img src="logo/blocks/field.svg" alt="拼块：4、3、2、1 块排成贴角的阶梯三角"><b>拼块</b><span>4、3、2、1 块贴着一个角排成阶梯三角，标志方块在尖上。PPT 封面贴右上角，报告封面贴右下角。</span></div>
+<div class="bg-light"><img src="logo/blocks/step.svg" alt="阶梯：3 块由小到大，底边对齐"><b>阶梯</b><span>3 块由小到大，底边对齐，贴右下角，标志方块最小、在头上。用在 PPT 章节页。</span></div>
+<div class="bg-dark"><img src="logo/blocks/diagonal.svg" alt="对角：2 块顶角相接，沿 45° 排开"><b>对角</b><span>2 块顶角相接，沿 45° 排开，像标志的尾巴飞出去，贴右上角。用在 PPT 结束页。</span></div>
+</div>
+
+- 一页只用一种版式、一组方块。
+- 版式里每块的位置、图形和颜色都是固定的，不按内容换。阶梯和对角里每块颜色都不同。
+- 方块贴着页面边缘，文字和图表不压在方块上。
+- 内容页（目录、要点、卡片、图表、表格、引言）不放方块，颜色留给内容。
+
+## 要和不要
+
+<div class="dont blocks">
+<div class="rotate bg-light"><img src="logo/blocks/diagonal.svg" alt="旋转后的方块"><span>✕ 旋转</span></div>
+<div class="crop bg-light"><img src="logo/blocks/field.svg" alt="裁掉一半的方块"><span>✕ 裁切或放大出界</span></div>
+<div class="bg-brand"><img src="logo/blocks/step.svg" alt="放在品牌色底上的方块"><span>✕ 放在品牌色底上</span></div>
+<div class="fade bg-light"><img src="logo/blocks/step.svg" alt="半透明的方块"><span>✕ 加透明度</span></div>
+</div>
+
+- 不要：旋转、拉伸、裁切方块，或让图形离开方块。
+- 不要：在方块里放图标、照片或文字。
+- 不要：自己拼新的版式，或在一组方块里重复同一个颜色。
+- 不要：用照片、渐变、3D 渲染或 AI 生成图代替方块。
 
 # 插画与配图
 
-<p class="lead">页面本身只用中性色和少量品牌色，颜色集中在图表、配图和封面图形上。图分两种：插画只点题，正文里不放；正文配图都要有内容，而且共用同一个框架，一份文档里的图看起来是一套。</p>
+<p class="lead">页面本身只用中性色，颜色集中在方块、图表和配图上。图分两种：插画只点题，正文里不放；正文配图都要有内容，而且共用同一个框架，一份文档里的图看起来是一套。</p>
 
 ## 图卡和图号
 
@@ -176,30 +271,22 @@ footer: 品牌规范 v1.4
 
 | 部分 | 规则 |
 |---|---|
-| 画布 | 整张图铺 tint 色（#e9edec），宽 960，默认高 540（16:9），可在 360 到 640 之间调整。面板离画布边 22。 |
-| 标题 | 写这张图的结论，不写主题：写“只有松烟和蓝能在白底上写正文”，不写“图表色对比度”。标题字体 30 号粗体，居中，一行写完。 |
+| 画布 | 整张图铺米白（#f3f4f1），宽 960，默认高 540（16:9），可在 360 到 640 之间调整。面板离画布边 22。 |
+| 标题 | 写这张图的结论，不写主题：写“这七个方块色对白底都不到 3:1”，不写“方块色对比度”。标题用标题字体 30 号 Medium，居中，一行写完。 |
 | 副标题 | 可选，写口径、样本量或怎么读这张图，正文字体 16 号，fg 色。 |
 | 面板 | 白色，圆角 14，图表和图解都画在面板里，离面板边 24。对比两三种情况时，在面板里并排放两三个分栏（`zone`）。 |
-| 结论带 | 可选，一句话，放在面板底部，高 52，暗金调浅做底色，19 号半粗居中。一张图最多一条。 |
+| 结论带 | 可选，一句话，放在面板底部，高 52，米白实色做底，19 号 Medium 居中。一张图最多一条。 |
 | 颜色 | 框、底色和线用中性色：框填 bg 色、描边色阶 300，字用 fg 和 muted，线用 muted。数据本身按数据图表的规则取色，比如过线的柱子和点用主色、其余变浅。 |
-| 重点和标注 | 一张图只有一处重点：一个重点框（主色描边、色阶 50 底、主色字，不用实心填充），或一句主色标注。每张图至少在图上写出一处结论：阈值线和它的含义、重点上的一句标注、线尾或柱旁的数值。 |
+| 重点和标注 | 一张图只有一处重点：一个重点框（主色描边、色阶 50 底，不用实心填充），或一句标注。每张图至少在图上写出一处结论：阈值线和它的含义、重点上的一句标注、线尾或柱旁的数值。 |
 | 字号 | 最小 15（PDF 里约 7 pt，网页上约 13 px）；标签 15 到 17，框的名称 18。 |
 
 图注只写图号、来源和必要的说明，结论已经在图里的标题上，不再重复。
 
 **画法**：SVG 图用 `scripts/figures.py` 里的 `Figure` 画，不手写 SVG。它按上表放好画布、标题、面板和结论带，颜色只从 tokens 取；保存时检查布局，字、点和框超出内容区（面板往里 24）、字和字重叠、字压在框线上、连线穿过文字或框、框里的字放不下、重点超过一处、字号太小，都会停下并说明是哪一处。图表用 `chart` 代码块，在报告里自动套上同一个框架。
 
-## 封面图形
-
-报告封面的下方和演示稿封面的右侧，是由 `scripts/motif.py` 生成的图形，不需要手画或另找图片。
-
-- **组成**：两到三块面板。一块是方格纸加一个大的切角方块，一块是品牌色平涂加一个白色切角方块，一块是一片小切角方块，其中一个用暗金。
-- **颜色**：只用主色色阶、灰绿、暗金、图表蓝和白色，深色封面的底色和格线换成深色中性色；暗金每张最多一处。
-- **由标题决定**：同一个标题每次生成的图形一样，换标题就换图形，不需要额外设置。
-
 ## 插画
 
-插画只点题，不承载数据，用在这套工具以外需要配图的地方：文章和网页的头图、社交媒体的分享图、其他平台上的封面。报告和演示稿的封面用上面自动生成的封面图形；正文里不放装饰插画，正文的图都要有内容。插画不用配图框架。
+插画只点题，不承载数据，用在这套工具以外需要配图的地方：文章和网页的头图、社交媒体的分享图、其他平台上的封面。报告和演示稿的封面用方块（见“方块与版式”）；正文里不放装饰插画，正文的图都要有内容。插画不用配图框架。
 
 ![三张插画样板：钥匙讲权限，尺子讲评测，漏斗讲筛选](templates/figures/illustrations.svg)
 
@@ -207,8 +294,8 @@ footer: 品牌规范 v1.4
 |---|---|
 | 构成 | 两到三块面板，每块只用一种材料：方格纸、平涂色块、小切角方块阵列。面板沿长边切分，不叠放、不倾斜。 |
 | 隐喻物件 | 一张最多一个，用平涂几何形画，不描边、不加阴影，填主色或白色。物件和主题一一对应，例如锁对应安全、钥匙对应权限、尺子对应评测、漏斗对应筛选。 |
-| 颜色 | 只用主色色阶、灰绿、图表蓝、暗金和白色；暗金每张最多一处。没有渐变，也没有半透明叠色。 |
-| 方格纸 | 格距是短边的 1/9，线宽是格距的 1/40，线色是色阶 200，和封面图形一样。 |
+| 颜色 | 只用主色色阶、金 1 和白色；金 1 每张最多一处。没有渐变，也没有半透明叠色。 |
+| 方格纸 | 格距是短边的 1/9，线宽是格距的 1/40，线色是色阶 200。 |
 | 方图和横图 | 方图 1280 × 1280，横图 2000 × 1125，分别构图，不从一张裁出另一张（见下面的 `illus-key.svg` 和 `illus-key-wide.svg`）。 |
 | 不用的东西 | 照片拼贴、渐变和发光、3D 渲染、AI 生成图、图库人物和握手、机器人、大脑、电路板光效、地球、火箭、emoji 和卡通图标。 |
 
@@ -300,9 +387,9 @@ footer: 品牌规范 v1.4
 
 - 左右边距 0.75 in，顶部 0.6 in，底部 0.5 in；12 栏网格，栏间距 0.25 in。
 - 固定元素：左上角标志，右上角页码 `03 / 12`，右下角演示标题。页码用等宽字，标题用正文字体，都用次要文字色。
-- 封面右侧的面板是封面图形，见“插画与配图”。
-- 节奏：深色封面 → 浅色内容页 → 墨绿章节页 → 深色重点页（大数字）→ 深色结尾页。
-- 每页结构：标题（一句话结论）→ 内容区。用 `[[…]]` 给一个词上色只用在封面标题，内容页的标题整句同色。眉题可选，一份演示里最多用两三次。
+- 封面右上角是拼块，章节页右下角是阶梯，结束页右上角是对角，见“方块与版式”。
+- 节奏：墨黑封面 → 白底内容页 → 米白章节页 → 墨黑重点页（大数字）→ 墨黑结尾页。不整页铺品牌色。
+- 每页结构：标题（一句话结论）→ 内容区。标题整句同色，不给词上色。眉题可选，用等宽字，一份演示里最多用两三次。
 
 可用的页面类型：封面、目录、章节、要点、卡片（2 至 4 列）、图表、表格、大数字、引言、结尾。
 
@@ -361,4 +448,4 @@ footer: 品牌规范 v1.4
 
 HTML 是单个文件，CSS、JS、标志和西文字体都内嵌在里面，可以直接发给别人。
 
-字体文件在 `fonts/`（西文）。中文字体请安装 [思源黑体 Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC)。
+字体文件在 `fonts/`（西文）。运行一次 `bash setup.sh`，它会把这些字体和思源黑体 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 的 Regular、Medium、Bold 装进用户字体目录。`fonts/` 里的 Space Grotesk Bold 只用来生成字标，不排文字。

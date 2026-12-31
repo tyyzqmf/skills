@@ -6,22 +6,21 @@
 
 完整规范见 **[MingfeiQ-brand-guidelines.pdf](MingfeiQ-brand-guidelines.pdf)**（网页版 [MingfeiQ-brand-guidelines.html](MingfeiQ-brand-guidelines.html)，源文件 [guidelines.md](guidelines.md)）。
 
-## 速查（墨绿 · 松烟 Pine Ink）
+## 速查（v2 · 松烟 · 方块）
 
 | | |
 |---|---|
-| 主色 松烟 | `#1F4D3F`（深色背景上用 `#3F9D80`） |
-| 辅色 灰绿 | `#6E8F82`（仅用于图形） |
-| 强调 暗金 | `#C9A24A`（仅用于图形） |
-| 浅色中性 | bg `#F7F8F8` · surface `#FFFFFF` · border `#DEE3E1` · muted `#5F736C` · fg `#18201D` |
-| 深色中性 | bg `#0F1413` · surface `#1A211E` · border `#333D3A` · muted `#91A19C` · fg `#ECEEED` |
-| 图表色序 | `#1F4D3F` `#6E8F82` `#C9A24A` `#4B6F8F` `#B0674E` `#8C928E` |
-| 字体 | 标题 Space Grotesk · 正文 Inter · 代码 JetBrains Mono · 中文 思源黑体 |
-| 用色比例 | 中性 70% / 深色 20% / 品牌色 10% |
+| 四件识别资产 | 标志、字体、颜色、方块。照规范用对这四件，就是品牌 |
+| 背景 | 只用白 `#FFFFFF`、米白 `#F3F4F1`、墨黑 `#0E1311`；不整页铺品牌色，不用渐变和透明度 |
+| 文字 | 只用墨黑 `#0E1311` 或白；次要文字用石灰 `#5E6863`（墨黑底上 `#9AA49F`）；不用彩色字 |
+| 招牌色 松烟 | `#1F4D3F`，每份材料的方块里都有它 |
+| 方块 | 8 个固定方块、16 个方块色、3 种版式：拼块（封面）、阶梯（章节页）、对角（结束页） |
+| 图表色序 | 白底 `#1F4D3F` `#33589E` `#A8503A` `#6B5320` `#5E46A6` `#5E6863`；墨黑底 `#3FB68B` `#F2C14E` `#6C95EE` `#F0866A` `#A98DEB` `#9AA49F` |
+| 字体 | 标题 Inter Display Medium · 正文 Inter · 标签和代码 JetBrains Mono · 中文 思源黑体（标题用 Medium） |
 
 ## 生成文档
 
-下面的命令都在这个 skill 文件夹里运行。首次使用先准备环境（需要系统里有 Chromium），`setup.sh` 可以重复运行，最后一行输出要用的 Python：
+下面的命令都在这个 skill 文件夹里运行。首次使用先准备环境（需要系统里有 Chromium）。`setup.sh` 会装好 Python 依赖，并把品牌字体（含思源黑体 Regular、Medium、Bold）装进用户字体目录；它可以重复运行，最后一行输出要用的 Python：
 
 ```bash
 PY=$(bash setup.sh | tail -1)
@@ -40,7 +39,7 @@ $PY scripts/mq.py report report.md -o out/report    # → report.html  report.pd
 $PY scripts/mq.py report report.md -o out/report --cover dark
 ```
 
-报告里单独成行的图片写成 `![说明](图片.png)`，和图表一起按顺序自动编号“图 1、图 2”，方括号里的说明就是图注，不写会停止构建。图片最多按像素宽度的一半显示，所以截图和 PNG 要按 2 倍导出，宽 1680 px 正好铺满图卡。网页版需要目录时，在 front matter 里加 `toc: true`。封面图形由标题自动生成。
+报告里单独成行的图片写成 `![说明](图片.png)`，和图表一起按顺序自动编号“图 1、图 2”，方括号里的说明就是图注，不写会停止构建。图片最多按像素宽度的一半显示，所以截图和 PNG 要按 2 倍导出，宽 1680 px 正好铺满图卡。网页版需要目录时，在 front matter 里加 `toc: true`。封面的方块是固定的，每份报告都一样。
 
 **插画和配图**：正文里的图都用同一个框架：底色画布、图里写结论的标题、白色面板，只强调一处。图表用 ```` ```chart ```` 代码块，在报告里自动套上框架，`threshold`、`note`、`conclusion` 三个字段用来在图上标出结论。其他图（散点、流程图、架构图、对话……）用 `scripts/figures.py` 里的 `Figure` 画，保存时会检查字有没有重叠、出界或压线。每类图怎么做写在品牌规范的“插画与配图”一节，[templates/figures/](templates/figures/) 里的样板都是用 `Figure` 画的。
 
