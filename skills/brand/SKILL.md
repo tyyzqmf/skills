@@ -17,11 +17,11 @@ The user's personal tech and AI consulting brand. Everything they send out shoul
 | Backgrounds | white `#ffffff`, paper `#f3f4f1` and ink `#0e1311` only; never a page in the brand colour, no gradients, no transparency |
 | Text | ink `#0e1311` or white only, muted text `#5e6863` (`#9aa49f` on ink); no coloured words, titles stay one colour |
 | Signature 松烟 | `#1f4d3f`, in every document's blocks; colour lives only in blocks, charts and small marks (bullets, card edges, quote bars) |
-| Blocks | 8 fixed tiles in the signature colour and 14 tile colours, 3 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages); `scripts/motif.py` draws them, the same on every document |
+| Blocks | 8 fixed tiles in the signature colour and 14 tile colours, 5 fixed layouts: field (deck and report covers), step (deck section pages), diagonal (deck closing pages), connect and launch (headers and share images, on a block texture); `scripts/motif.py` and `scripts/treatment.py` draw them, the same every time. The logo takes the corner opposite the blocks |
 | Chart order | on white `#1f4d3f` `#33589e` `#a8503a` `#6b5320` `#5e46a6` `#5e6863`; on ink `#3fb68b` `#f2c14e` `#6c95ee` `#f0866a` `#a98deb` `#9aa49f` |
 | Type | titles Inter Display Medium (500, never bold), body Inter, Chinese 思源黑体 (Noto Sans SC, Medium in titles); JetBrains Mono for kickers, code and numbers that label or count (section, figure and page numbers, dates, table figures) |
 | Logo | `<skill>/logo/` has SVG and PNG; `logo-on-dark` on ink, `mark` for small spaces |
-| Figures | one frame for every body figure: paper canvas, a title that states the finding, a white panel, one highlight; numbered 图 1, 图 2 with the source below; charts from ```` ```chart ````, the rest drawn with `scripts/figures.py` |
+| Figures | functional: one frame for every body figure (paper canvas, a title that states the finding, a white panel, one highlight), charts from ```` ```chart ````, the rest drawn with `scripts/figures.py`; editorial: one big number with blocks sized by the data, from ```` ```editorial ```` or an `editorial` slide. All numbered 图 1, 图 2 with the source below; solid fills only, no gradients |
 
 The values above were filled in from `<skill>/tokens/tokens.json` when the skill was built. The full guidelines are `references/brand-guidelines.md`, rendered for people as `<skill>/MingfeiQ-brand-guidelines.pdf`.
 
@@ -67,9 +67,9 @@ These rules are why the documents don't read as machine-made. `mq.py` enforces t
 
 ## Figures and the cover
 
-In a report, charts and images on their own line are numbered 图 1, 图 2 … in reading order, in the card footer, so the text can say 见图 2. Write an image as `![说明](file.png)` on its own line, with a blank line after it: the plain text in brackets is its caption and its alt text, and an image without it stops the build. The web version of a report has a 680 px text column with 880 px figures; add `toc: true` to the front matter only when the user wants a contents list beside it on wide screens.
+In a report, charts and images on their own line are numbered 图 1, 图 2 … in reading order, in the card footer, so the text can say 见图 2. Write an image as `![说明](file.png)` on its own line, with a blank line after it: the plain text in brackets is its caption and its alt text, and an image without it stops the build. The web version of a report has a 680 px text column with 880 px figures; add `toc: true` to the front matter only when the user wants a contents list beside it on wide screens. `web: site` turns the web version into a site with a left menu and one `#` chapter per screen; the brand guidelines use it, a normal report doesn't need it.
 
-Every body figure shares one frame (guidelines `references/brand-guidelines.md`, 插画与配图 → 配图框架): a tint canvas, a centred title inside the figure that states its finding, a white panel with the content, and optionally one takeaway band. Boxes, zones and lines are neutral; data takes its colours from the chart rules (values past a threshold in primary, the rest pale). One thing is the figure's highlight: a hot box (primary outline, light fill, never a solid block) or a note. Every figure writes its finding on the figure at least once: a threshold line with what it means, a note on the key value, values at the line ends.
+Every body figure shares one frame (guidelines `references/brand-guidelines.md`, 数据可视化 → 配图框架): a tint canvas, a centred title inside the figure that states its finding, a white panel with the content, and optionally one takeaway band. Boxes, zones and lines are neutral; data takes its colours from the chart rules (values past a threshold in primary, the rest pale). One thing is the figure's highlight: a hot box (primary outline, light fill, never a solid block) or a note. Every figure writes its finding on the figure at least once: a threshold line with what it means, a note on the key value, values at the line ends.
 
 Pick how to make each figure by what it shows. The guidelines have one row per kind, and `<skill>/templates/figures/` has samples drawn with the kit below.
 
@@ -80,7 +80,16 @@ Pick how to make each figure by what it shows. The guidelines have one row per k
 - **Size:** `Figure` is 960 wide and 540 tall by default (360 to 640), text 15 or more; it fills the 880 px web card and the PDF column. A PNG, JPEG, GIF or WebP shows at most half its pixel width, so export at 2×; 1680 px wide fills the card. Don't add CSS that makes an image or block wider than its column: the build stops when anything sticks out of its column.
 - **Caption:** the title is in the figure, so the `![...]` caption gives the source and any note a reader needs (`![来源：2026 年 11 月的构建日志](build.svg)`); for a `Figure` SVG the report makes the alt text from both.
 
-Illustrations only point at the topic, for places outside this toolkit: article and web page headers, share images, covers on other platforms. Report and deck covers get the blocks, and the body of a document never gets a decorative illustration. Draw them as flat geometry on grid paper with at most one flat object, like `templates/figures/illus-*.svg` (square 1280 × 1280, wide 2000 × 1125, each composed on its own).
+**One number that carries the point** (a before/after, a trend over a few periods, a share, a single big figure) gets an editorial figure instead of a chart: a ```` ```editorial ```` block in a report, an `editorial` slide in a deck, the same JSON:
+
+```json
+{"kind": "compare", "value": "+42%", "label": "迁移后查询变快",
+ "items": [{"name": "迁移前", "value": 1.0}, {"name": "迁移后", "value": 1.42}], "dark": true, "source": "两周的查询日志"}
+```
+
+`kind` is `compare` (2–3 `items`, the last is the point), `trend` (3–6 `items` in time order), `part` (`share` 0–100 with `name` and `rest`) or `hero` (`caption`, written in a note block). `value` is at most 6 characters wide; `label` is one line; `colour` takes a tile colour. Block heights follow the data from zero, so never fake a value to make the picture look better. Bad data, text that doesn't fit and tags without 4.5:1 stop the build.
+
+Headers, share images and covers on other platforms get a block treatment, never an illustration: `$PY <skill>/scripts/mq.py art texture|spot|connect|launch -o out.png` (`--size square` for 1280 × 1280, wide 2000 × 1125 by default; `spot` takes `--object key|ruler|funnel|lock`; `connect` and `launch` take `--text`, the only place text goes). Report and deck covers keep their blocks, and the body of a document never gets decorative art.
 
 The blocks (the field on a report or deck cover, the step on a section page, the diagonal on a closing page) are the same on every document, so people learn to recognise them. Don't move, rotate, crop or recolour them, don't put icons or photos in a tile, don't replace them with photos, gradients, 3D renders or generated images, and don't draw robots, brains, glowing circuits, globes or rockets anywhere.
 

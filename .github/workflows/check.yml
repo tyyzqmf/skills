@@ -24,6 +24,8 @@ jobs:
         run: for f in skills/*/requirements.txt; do pip install -r "$f"; done
       - name: Check skills
         run: python scripts/check.py
+        env:
+          MQ_NO_BROWSER: "1"  # the runner's Chromium has no usable sandbox; browser tests run on dev machines
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - name: Validate skills with the Agent Skills reference validator
         # pinned, so a change upstream can't fail an unrelated PR; it takes one skill per call

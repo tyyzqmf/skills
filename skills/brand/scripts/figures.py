@@ -1,4 +1,4 @@
-"""Body figures drawn to guidelines.md (插画与配图), and the samples in templates/figures/.
+"""Body figures drawn to guidelines.md (数据可视化), and the samples in templates/figures/.
 
     python scripts/figures.py        # build_all.sh runs it before building the guidelines
 
@@ -21,7 +21,8 @@ straight or right-angled, a box's text doesn't fit, more than one thing is highl
 below the minimum. Fix the layout, not the check. Draw everything through these methods: markup added
 by hand isn't checked.
 
-The illustrations (illus-*.svg) are flat geometry from motif.py and don't use the frame.
+The block treatments (texture.svg, spot-*.svg, connect.svg, launch*.svg) come from treatment.py and
+don't use the frame.
 """
 from __future__ import annotations
 
@@ -31,7 +32,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-import motif
 from brandlib import BRAND, THEME, contrast, load_tokens, luminance
 
 OUT = BRAND / "templates" / "figures"
@@ -449,92 +449,6 @@ class Axes:
             self.f.text(self.x0 - 12 - 24, self.y0 - 18, label, 15, "muted")
 
 
-# ------------------------------------------------------------------ illustrations (rect/line/poly only)
-def illus_key() -> list[tuple]:
-    """Permissions: a key whose bow is the logo's cut square, on grid paper; a flat panel beside it."""
-    s = 400 / 9
-    out = motif.grid(0, 0, 236, 400, s, P["50"], P["200"])
-    out += motif._mark(28, 144, 112, C["brand"]["primary"])
-    out += [("rect", 56, 172, 32, 32, WHITE),
-            ("rect", 128, 186, 86, 18, C["brand"]["primary"]),
-            ("rect", 168, 204, 13, 24, C["brand"]["primary"]), ("rect", 194, 204, 13, 34, C["brand"]["primary"])]
-    out += [("rect", 236, 0, 164, 400, C["brand"]["primary"])] + motif._mark(278, 160, 80, WHITE)
-    return out
-
-
-def illus_ruler() -> list[tuple]:
-    """Evaluation: a field of small marks with one in the accent, and a ruler on grid paper."""
-    out: list[tuple] = [("rect", 0, 0, 176, 400, P["100"])]
-    for r in range(5):
-        for c in range(2):
-            on = (r, c) == (3, 1)
-            out += motif._mark(34 + c * 72, 34 + r * 72, 36, C["brand"]["accent"] if on else P["300"], tail=on)
-    out += motif.grid(176, 0, 224, 400, 400 / 9, P["50"], P["200"])
-    out.append(("rect", 200, 172, 176, 56, C["brand"]["primary"]))
-    for i in range(1, 10):
-        x = 200 + i * 17.6
-        out.append(("line", x, 172, x, 172 + (24 if i % 5 == 0 else 13), WHITE, 2))
-    return out
-
-
-def illus_funnel() -> list[tuple]:
-    """Filtering: a field of small marks, a funnel on grid paper, and one accent mark out of it."""
-    out: list[tuple] = [("rect", 0, 0, 200, 400, P["100"])]
-    for r in range(5):
-        for c in range(3):
-            out += motif._mark(30 + c * 54, 40 + r * 70, 32, P["300"], tail=False)
-    out += motif.grid(200, 0, 200, 400, 400 / 9, P["50"], P["200"])
-    out.append(("poly", [(222, 104), (378, 104), (318, 214), (318, 286), (282, 304), (282, 214)], C["brand"]["primary"]))
-    out += motif._mark(287, 322, 26, C["brand"]["accent"])
-    return out
-
-
-def illus_key_wide() -> list[tuple]:
-    """The key illustration composed again for 16:9, not cropped from the square one."""
-    s = 400 / 9
-    out = motif.grid(0, 0, 320, 400, s, P["50"], P["200"])
-    out += motif._mark(50, 144, 112, C["brand"]["primary"])
-    out += [("rect", 78, 172, 32, 32, WHITE),
-            ("rect", 150, 186, 110, 18, C["brand"]["primary"]),
-            ("rect", 202, 204, 13, 24, C["brand"]["primary"]), ("rect", 230, 204, 13, 34, C["brand"]["primary"])]
-    out += [("rect", 320, 0, 200, 400, C["brand"]["primary"])] + motif._mark(380, 160, 80, WHITE)
-    out.append(("rect", 520, 0, 191, 400, P["100"]))
-    for r in range(5):
-        for c in range(2):
-            out += motif._mark(552 + c * 74, 40 + r * 70, 32, P["300"], tail=False)
-    return out
-
-
-ILLUSTRATIONS = {"illus-key": illus_key, "illus-ruler": illus_ruler, "illus-funnel": illus_funnel}
-EXPORT = 1280 / 400  # the square samples are drawn on 400 and exported at 1280 x 1280 (16:9: 2000 x 1125)
-ROW = 760            # width of the three illustrations side by side on the guidelines page
-
-
-def illustrations_row() -> str:
-    """The three illustrations side by side, for the guidelines page."""
-    gap, k = 20, (ROW - 40) / 3 / 400
-    items = []
-    for n, fn in enumerate(ILLUSTRATIONS.values()):
-        dx = n * (400 * k + gap)
-        for sh in fn():
-            if sh[0] == "rect":
-                _, x, y, w, h, fill = sh
-                items.append(("rect", dx + x * k, y * k, w * k, h * k, fill))
-            elif sh[0] == "line":
-                _, x1, y1, x2, y2, stroke, lw = sh
-                items.append(("line", dx + x1 * k, y1 * k, dx + x2 * k, y2 * k, stroke, lw * k))
-            else:
-                items.append(("poly", [(dx + x * k, y * k) for x, y in sh[1]], sh[2]))
-    return _plain(motif.draw(items, ROW, 400 * k, cls="figure"))
-
-
-def _plain(svg: str, scale: float = 1) -> str:
-    """A stand-alone file: no class, and an explicit size (the export size) so an <img> knows its ratio."""
-    w, h = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
-    return (svg.replace(' class="figure"', "").replace(' preserveAspectRatio="xMidYMid slice"', "")
-            .replace(' aria-hidden="true"', f' width="{round(w * scale)}" height="{round(h * scale)}"', 1))
-
-
 # ------------------------------------------------------------------ samples drawn with Figure
 NAMES = ["松烟", "蓝 2", "珊瑚 2", "金 3", "紫 2", "石灰"]  # the chart colours in order, as guidelines.md names them
 NAMES_DARK = ["绿 1", "金 1", "蓝 1", "珊瑚 1", "紫 1", "浅石灰"]  # chart-dark, the same way
@@ -685,15 +599,23 @@ COPY_WARNING = ("== example-report.md  0 FAIL, 1 WARN\n"
                 "WARN stat-strip     数据条：只放有来源的事实，否则把数字写进它要证明的句子里\n"
                 "- 1 处 .stats")
 
+# block treatments (treatment.py) shown in guidelines.md, 方块处理: file -> (kind, size, object, text)
+TREATMENTS = {
+    "texture.svg": ("texture", "wide", None, None),
+    **{f"spot-{o}.svg": ("spot", "square", o, None) for o in ("key", "ruler", "funnel", "lock")},
+    "connect.svg": ("connect", "wide", None, "一份源文件，三种格式"),
+    "launch.svg": ("launch", "wide", None, "一份源文件\n三种格式"),
+    "launch-square.svg": ("launch", "square", None, "一份源文件，三种格式"),
+}
 SAMPLES = {"flow": flow, "arch": arch, "scatter": scatter, "dumbbell": dumbbell, "heatmap": heatmap,
            "transcript": transcript}
 
 
 def render() -> dict[str, str]:
     """Every sample, by file name."""
-    out = {f"{name}.svg": _plain(motif.draw(fn(), 400, 400, cls="figure"), EXPORT) + "\n" for name, fn in ILLUSTRATIONS.items()}
-    out["illus-key-wide.svg"] = _plain(motif.draw(illus_key_wide(), 711, 400, cls="figure"), 2000 / 711) + "\n"
-    out["illustrations.svg"] = illustrations_row() + "\n"
+    import treatment
+
+    out = {name: treatment.art(*args) for name, args in TREATMENTS.items()}
     out |= {f"{name}.svg": fn().svg() for name, fn in SAMPLES.items()}
     return out
 

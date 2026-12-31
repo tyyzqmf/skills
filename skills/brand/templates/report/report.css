@@ -122,6 +122,7 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 /* drawn with figures.Figure: the SVG is the canvas, title and panel, edge to edge (guidelines.md, 配图框架) */
 .mq-figure.framed .mq-figure-img { padding: 0; }
 .mq-figure.framed .mq-figure-img img { width: 100%; max-height: none; border-radius: 0; }
+.mq-figure-img > svg { display: block; width: 100%; height: auto; }  /* an editorial figure, drawn inline */
 .fig-no, .cover .meta .num { font-family: var(--mq-font-mono); font-weight: 400; color: var(--mq-fg); }
 .fig-no { margin-right: .8em; }
 
@@ -163,6 +164,8 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
 .layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3mm; margin: 4mm 0 5mm; break-inside: avoid; }
 .layouts > div { border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); overflow: hidden; text-align: left; }
 .layouts img { display: block; height: 30mm; margin: 5mm auto 4mm; max-width: calc(100% - 10mm); }
+.spots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3mm; margin: 4mm 0 3mm; break-inside: avoid; }
+.spots img { display: block; width: 100%; height: auto; border: 0.5pt solid var(--mq-border); border-radius: var(--mq-radius-md); }
 .layouts b, .layouts span { display: block; padding: 0 3mm; background: var(--mq-surface); color: var(--mq-fg); }
 .layouts b { padding-top: 2.5mm; font-weight: 500; font-size: 9pt; }
 .layouts span { padding-top: 1mm; padding-bottom: 3mm; font-size: 8pt; line-height: 1.55; color: var(--mq-muted); }
@@ -248,6 +251,8 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
   .mq-web .dont > div span { font-size: 12px; padding: 4px 8px; left: 8px; bottom: 8px; }
   .mq-web .dont > div { height: 96px; }
   .mq-web .dont > div img { height: 22px; }
+  .mq-web .dont.blocks > div img { height: 56px; }  /* after the line above, which would shrink the blocks too */
+  .mq-web .dont .crop img { height: 180px; }
   .mq-web .layouts b { font-size: 15px; padding: 10px 12px 0; }
   .mq-web .layouts span { font-size: 13px; padding: 6px 12px 12px; }
   .mq-web .layouts img { height: 120px; }

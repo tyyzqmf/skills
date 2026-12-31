@@ -6,12 +6,18 @@ Used through `mq.py report`. Front matter (optional, between --- lines at the to
   footer: short title for the running footer (defaults to title)
   toc: true                             web version only: a numbered contents list on the left of wide
                                         screens (default false; the PDF never has one)
+  web: site                             web version only: a site with a left menu, one # chapter per screen
+                                        and its ## sections listed under it (default page: one long page;
+                                        the brand guidelines use site)
 
 Markdown extras:
   # Heading                              numbered section (01, 02 ...; new page in PDF)
   > **结论** text                         callout box (a bold first word becomes its label)
   ```chart                               shadcn chart; fields in templates/deck/README.md
   {"chart": "bar", "categories": [...], "series": [{"name": "...", "values": [...]}]}
+  ```
+  ```editorial                           editorial figure (scripts/editorial.py): a big number and blocks
+  {"kind": "compare", "value": "+42%", ...}  sized by the data; "source" is required, it is the caption
   ```
   <div class="stats">...</div>           stat row (see templates/report/example-report.md)
   ![说明](chart.png)                      an image on its own line: a figure card with its caption
@@ -22,7 +28,7 @@ image's text in ![...] is both its caption and its alt text, so an image without
 A PNG, JPEG, GIF or WebP shows at most half its pixel width, so export at 2x (1680 px fills the card).
 Every body figure shares one frame: a chart gets it in its card (card.title states the finding), and an
 SVG drawn with scripts/figures.py (Figure) carries it itself, so its card drops the padding. How to draw
-each kind of figure: guidelines.md, 插画与配图; samples in templates/figures/.
+each kind of figure: guidelines.md, 数据可视化; samples in templates/figures/.
 The cover carries the field of blocks (scripts/motif.py), the same on every report.
 
 Build only sources you trust: HTML inside the Markdown (needed for blocks such as .stats) is
@@ -46,11 +52,14 @@ from pathlib import Path
 
 import markdown
 
+import editorial
 import motif
 from brandlib import BRAND, load_tokens, logo_dir, token_placeholders, width
 from htmlkit import chart_slot, check_overflow, fence, hl, launch, page, strip_hl, wait_for_charts
 
 REPORT_CSS = BRAND / "templates" / "report" / "report.css"
+SITE_CSS = BRAND / "templates" / "report" / "site.css"
+SITE_JS = BRAND / "templates" / "report" / "site.js"
 COVER_TILE_MM = 210 / 8  # one tile of the cover's field: four of them fill half the page width
 TITLE_WIDTH = 56  # a chart figure's title on one line: about 28 Chinese characters fit the PDF column and the web card
 
@@ -83,6 +92,27 @@ def chart_blocks(src: str) -> tuple[str, int]:
     return re.sub(r"```chart\n(.*?)```", repl, src, flags=re.S), count
 
 
+def editorial_blocks(src: str) -> str:
+    """```editorial blocks become placeholders that number_figures turns into numbered figures."""
+    count = 0
+
+    def repl(m):
+        nonlocal count
+        count += 1
+        where = f"editorial block {count}"
+        try:
+            spec = json.loads(m.group(1))
+        except json.JSONDecodeError as e:
+            raise SystemExit(f"{where}: not valid JSON ({e})")
+        if not isinstance(spec, dict) or not str(spec.get("source", "")).strip():
+            raise SystemExit(f'{where}: add "source": in a report it is the figure caption')
+        editorial.shapes(spec, where)  # every check now, with the block's number in the message
+        data = json.dumps(spec, ensure_ascii=False).replace("</", "<\\/")
+        return f'\n<div class="mq-editorial" data-mq-editorial><script type="application/json">{data}</script></div>\n'
+
+    return re.sub(r"```editorial\n(.*?)```", repl, src, flags=re.S)
+
+
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 
 
@@ -105,7 +135,7 @@ def _local_image(ref: str, base: Path) -> str:
 
 
 def body_html(md_src: str, base: Path) -> tuple[str, bool]:
-    src, n_charts = chart_blocks(md_src)
+    src, n_charts = chart_blocks(editorial_blocks(md_src))
     md = markdown.Markdown(extensions=["tables", "fenced_code", "attr_list", "md_in_html", "sane_lists"])
     out = md.convert(src)
     # local images become checked file:// URIs, so page() can verify them and the HTML can embed them
@@ -157,6 +187,7 @@ def _header_width(b: bytes) -> int | None:
 # a chart slot (md_in_html may spell the flag data-mq-chart="data-mq-chart"), or a paragraph of images only
 _FIGURES = re.compile(
     r'<div class="mq-chart-slot" data-mq-chart(?:="[^"]*")?>\s*<script type="application/json">(?P<spec>.*?)</script>\s*</div>'
+    r'|<div class="mq-editorial" data-mq-editorial(?:="[^"]*")?>\s*<script type="application/json">(?P<ed>.*?)</script>\s*</div>'
     r'|<p>(?P<imgs>(?:\s*<img [^>]*>)+)\s*</p>', re.S)
 _IMG = re.compile(r"<img [^>]*>")
 _ALT = re.compile(r"""\balt=(["'])(.*?)\1""", re.S)
@@ -211,6 +242,11 @@ def number_figures(body: str) -> str:
                 f'<figcaption><span class="fig-no">{number()}</span>{cap}</figcaption></figure>')
 
     def repl(m):
+        if m.group("ed") is not None:  # an editorial figure carries its own canvas: a framed card, source below
+            spec = json.loads(m.group("ed").replace("<\\/", "</"))
+            cap = f'来源：{html.escape(spec["source"])}' if spec.get("source") else ""
+            return (f'<figure class="mq-figure framed editorial"><div class="mq-figure-img">{editorial.svg(spec)}</div>'
+                    f'<figcaption><span class="fig-no">{number()}</span>{cap}</figcaption></figure>')
         if m.group("spec") is None:
             return "".join(figure(img) for img in _IMG.findall(m.group("imgs")))
         spec = json.loads(m.group("spec").replace("<\\/", "</"))
@@ -223,7 +259,10 @@ def number_figures(body: str) -> str:
         data = json.dumps({**spec, "figure": fig}, ensure_ascii=False).replace("</", "<\\/")
         return f'<div class="mq-chart-slot" data-mq-chart><script type="application/json">{data}</script></div>'
 
-    return _FIGURES.sub(repl, body)
+    out = _FIGURES.sub(repl, body)
+    if "data-mq-editorial>" in out or 'class="mq-editorial"' in out:  # a placeholder the pattern missed would vanish
+        raise SystemExit("an editorial block was not turned into a figure; write it on its own, outside raw HTML")
+    return out
 
 
 def cover_html(meta: dict, mode: str, web: bool = False) -> str:
@@ -243,8 +282,12 @@ def cover_html(meta: dict, mode: str, web: bool = False) -> str:
     )
 
 
-def web_page(meta: dict, body: str, cover: str, charts: bool) -> str:
-    """Self-contained web version: cover hero, sticky header, readable column, footer."""
+def web_page(meta: dict, body: str, cover: str, charts: bool, pdf: str | None = None) -> str:
+    """Self-contained web version: cover hero, sticky header, readable column, footer.
+
+    With `web: site` it is a site instead (site_page); `pdf` is the PDF built next to it, linked from the menu."""
+    if web_mode(meta) == "site":
+        return site_page(meta, body, charts, pdf)
     title = meta.get("title", "Untitled")
     header = (f'<header class="web-header"><img src="{(logo_dir() / "logo.svg").as_uri()}" alt="MingfeiQ">'
               f'<span>{html.escape(meta.get("kicker", ""))}</span></header>')
@@ -270,6 +313,69 @@ TOC_SCRIPT = """<script>
   links.forEach((_, id) => { const h = document.getElementById(id); if (h) seen.observe(h); });
 })();
 </script>"""
+
+
+def web_mode(meta: dict) -> str:
+    mode = meta.get("web", "page")
+    if mode not in ("page", "site"):
+        raise SystemExit(f"front matter web: write page or site; got {mode!r}")
+    return mode
+
+
+def _plain_text(s: str) -> str:
+    return re.sub(r"<[^>]+>", "", s).strip()
+
+
+def site_page(meta: dict, body: str, charts: bool, pdf: str | None) -> str:
+    """The web version as a site: a fixed left menu, one # chapter on screen at a time.
+
+    The menu has two left edges only: numbers, the logo, the kicker and the PDF link start on one; chapter
+    and section names on the other. In a chapter each ## section puts its heading in the left third and
+    its text in the right two thirds, while blocks (div, figure) run across both. #chapter or
+    #chapter-section in the address opens that place."""
+    title = meta.get("title", "Untitled")
+    parts = re.split(r"<h1(?:\s[^>]*)?>(.*?)</h1>", body, flags=re.S)
+    if len(parts) < 3:
+        raise SystemExit("front matter web: site, but the report has no # chapters to show")
+    if parts[0].strip():
+        raise SystemExit("front matter web: site: put everything under a # chapter; text before the first # has no page")
+    chapters = []
+    for n, (head, chunk) in enumerate(zip(parts[1::2], parts[2::2]), 1):
+        lead = ""
+        m = re.match(r'\s*<p class="lead">(.*?)</p>', chunk, flags=re.S)
+        if m:
+            lead, chunk = m.group(1), chunk[m.end():]
+        bits = re.split(r"<h2(?:\s[^>]*)?>(.*?)</h2>", chunk, flags=re.S)
+        secs = [(f"c{n}-{i}", h, c) for i, (h, c) in enumerate(zip(bits[1::2], bits[2::2]), 1)]
+        chapters.append((f"c{n}", head, lead, bits[0], secs))
+    total = len(chapters)
+    menu, pages = [], []
+    for k, (cid, head, lead, intro, secs) in enumerate(chapters, 1):
+        subs = "".join(f'<a href="#{sid}">{_plain_text(h)}</a>' for sid, h, _ in secs)
+        menu.append(f'<div class="grp" data-page="{cid}"><a class="pg" href="#{cid}"><span class="n">{k:02d}</span>'
+                    f'<span class="t">{_plain_text(head)}</span></a><div class="subs">{subs}</div></div>')
+        art = f'<div class="hero-art">{motif.svg("field", 60, "tr", cls="art")}</div>' if k == 1 else ""
+        prev_, next_ = (chapters[k - 2] if k > 1 else None), (chapters[k] if k < total else None)
+        pn = "".join(
+            f'<a class="{cls}" href="#{c[0]}"><small>{label}</small><b>{_plain_text(c[1])}</b></a>' if c else "<span></span>"
+            for cls, label, c in (("prev", "上一章", prev_), ("next", "下一章", next_)))
+        pages.append(
+            f'<article class="pg-body" id="{cid}"><header class="ph{" home" if k == 1 else ""}">{art}'
+            f'<p class="eyebrow">{k:02d} / {total:02d}</p><h1>{head}</h1>'
+            + (f'<p class="lede">{lead}</p>' if lead else "") + "</header>"
+            + (f'<div class="intro">{intro}</div>' if intro.strip() else "")
+            + "".join(f'<section class="sec" id="{sid}"><h2>{h}</h2>{c}</section>' for sid, h, c in secs)
+            + f'<nav class="pn" aria-label="翻页">{pn}</nav></article>')
+    logo = (logo_dir() / "logo.svg").as_uri()
+    foot = f'<div class="side-foot"><a href="{html.escape(pdf)}">下载 PDF</a></div>' if pdf else ""
+    side = (f'<aside class="side"><a class="brand" href="#c1"><img src="{logo}" alt="MingfeiQ"></a>'
+            f'<p class="ver">{html.escape(meta.get("kicker", ""))}</p>'
+            f'<nav class="menu" aria-label="章节">{"".join(menu)}</nav>{foot}</aside>')
+    bar = (f'<div class="topbar"><button class="menu-btn" type="button" aria-expanded="false">菜单</button>'
+           f'<img src="{logo}" alt="MingfeiQ"></div>')
+    script = f"<script>{SITE_JS.read_text(encoding='utf-8')}</script>"
+    return page(title, f'{bar}{side}<main class="content">{"".join(pages)}</main>{script}', [REPORT_CSS, SITE_CSS],
+                inline=True, charts=charts, body_attrs='class="mq-web mq-site"', description=meta.get("subtitle", ""))
 
 
 def wants_toc(meta: dict) -> bool:
@@ -317,14 +423,15 @@ def header_footer(meta: dict) -> tuple[str, str]:
 
 def build(md_path: Path, out_base: Path, formats: set[str], cover: str = "light") -> list[Path]:
     meta, md_src = parse_front_matter(token_placeholders(md_path.read_text(encoding="utf-8")))
-    wants_toc(meta)  # a bad value stops a PDF-only build too
+    wants_toc(meta), web_mode(meta)  # a bad value stops a PDF-only build too
     body, charts = body_html(md_src, md_path.parent)
     images = linked_files(body)  # the only local files the rendered pages may load, besides the skill's
     out_base.parent.mkdir(parents=True, exist_ok=True)
     written = []
     if "html" in formats:
         p = Path(f"{out_base}.html")
-        p.write_text(web_page(meta, body, cover, charts), encoding="utf-8")
+        pdf = f"{out_base.name}.pdf" if "pdf" in formats else None
+        p.write_text(web_page(meta, body, cover, charts, pdf), encoding="utf-8")
         try:
             _check_web(p)
         except BaseException:

@@ -8,6 +8,7 @@ import html
 import tempfile
 from pathlib import Path
 
+import editorial
 import motif
 from brandlib import BRAND, load_tokens, logo_dir, width
 from htmlkit import chart_slot, fence, hl, launch, page, strip_hl, wait_for_charts
@@ -159,6 +160,15 @@ def s_stat(c: Ctx, d, i):
                  + (f'<p class="abs body txt">{hl(d["text"])}</p>' if d.get("text") else ""))
 
 
+def s_editorial(c: Ctx, d, i):
+    spec = {k: v for k, v in d.items() if k != "type"}
+    dark = bool(spec.get("dark"))
+    # the canvas fills the slide; only the logo and the page number sit on it, the blocks reach the bottom edge
+    return slide("t-editorial" + (" dark" if dark else ""), editorial.svg(spec, f"slide {i}", source=True)
+                 + f'<img class="abs chrome-logo" src="{_logo(dark)}" alt="MingfeiQ">'
+                 f'<div class="abs chrome-page meta mono">{i:02d} / {c.total:02d}</div>')
+
+
 def s_quote(c: Ctx, d, i):
     return slide("t-quote", c.chrome(i, False) + '<div class="abs bar"></div>'
                  + f'<blockquote class="abs title q"><span>{hl(d["quote"])}</span></blockquote>'
@@ -176,7 +186,8 @@ def s_closing(c: Ctx, d, i):
 
 
 TYPES = {"cover": s_cover, "agenda": s_agenda, "section": s_section, "bullets": s_bullets, "cards": s_cards,
-         "chart": s_chart, "stat": s_stat, "quote": s_quote, "table": s_table, "closing": s_closing}
+         "chart": s_chart, "stat": s_stat, "quote": s_quote, "table": s_table, "closing": s_closing,
+         "editorial": s_editorial}
 
 SCALER = """<script>
 (() => {

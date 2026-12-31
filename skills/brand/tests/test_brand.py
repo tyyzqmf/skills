@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,11 @@ import brandlib  # noqa: E402
 import copy_lint  # noqa: E402
 import htmlkit  # noqa: E402
 import mq  # noqa: E402
+
+
+# Tests that start Chromium. The CI runner sets MQ_NO_BROWSER=1: its Chromium can't get a sandbox, and the
+# toolkit never runs one without it. scripts/check.py runs them on a dev machine, where setup.sh wants Chromium.
+needs_browser = unittest.skipIf(os.environ.get("MQ_NO_BROWSER"), "MQ_NO_BROWSER is set: no sandboxed Chromium here")
 
 
 def lint_text(text: str, suffix: str = ".md") -> dict[str, list[str]]:
@@ -184,6 +190,15 @@ class Charts(unittest.TestCase):
                 htmlkit.normalize_chart({**self.base, **extra})
         htmlkit.normalize_chart({**self.base, "chart": "bar", "note": {"at": 1, "text": "x"}, "highlight": 1})
         htmlkit.normalize_chart({**self.base, "chart": "bar", "note": {"at": 1, "text": "x"}, "highlight": "last"})
+
+    def test_area_and_radar_are_solid(self):
+        import re
+
+        src = (BRAND / "charts" / "src" / "mq-charts.tsx").read_text(encoding="utf-8")
+        self.assertNotIn("linearGradient", src)
+        self.assertNotIn("linearGradient", (BRAND / "charts" / "dist" / "mq-charts.js").read_text(encoding="utf-8"))
+        for v in re.findall(r"fillOpacity=\{([^}]*)\}", src):
+            self.assertEqual(v, "1")
 
     def test_script_close_in_spec_cannot_break_the_page(self):
         slot = htmlkit.chart_slot({**self.base, "chart": "bar", "categories": ["</script><b>", "b"]})
@@ -570,6 +585,274 @@ class Tokens(unittest.TestCase):
                     self.assertGreaterEqual(brandlib.contrast(c[mode][key], c[mode][bg]), 4.5, (mode, key, bg))
 
 
+class Site(unittest.TestCase):
+    """web: site, the guidelines' web version (guidelines.md front matter)."""
+    SRC = ("---\ntitle: 规范\nkicker: v9\nweb: site\n---\n\n# 甲章\n\n<p class=\"lead\">导语</p>\n\n## 一节\n\n正文\n\n"
+           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n# 乙章\n\n## 三节\n\n正文\n")
+
+    def test_chapters_become_pages_and_sections_menu_links(self):
+        import report
+
+        meta, src = report.parse_front_matter(self.SRC)
+        body, charts = report.body_html(src, BRAND)
+        out = report.web_page(meta, body, "light", charts, pdf="g.pdf")
+        self.assertEqual(out.count('class="grp"'), 2)
+        self.assertEqual(out.count('<article class="pg-body"'), 2)
+        for sid in ("c1-1", "c1-2", "c2-1"):
+            self.assertIn(f'<section class="sec" id="{sid}">', out)
+            self.assertIn(f'<a href="#{sid}">', out)
+        self.assertIn('<p class="lede">导语</p>', out)
+        self.assertIn('<a href="g.pdf">下载 PDF</a>', out)
+        self.assertNotIn("下载 PDF", report.web_page(meta, body, "light", charts))
+
+    def test_bad_web_value_and_text_before_the_first_chapter_stop(self):
+        import report
+
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "pages"}, "<h1>a</h1>", "none", False)
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "site"}, "<p>x</p><h1>a</h1>", "none", False)
+        with self.assertRaises(SystemExit):
+            report.web_page({"title": "t", "web": "site"}, "<p>no chapters</p>", "none", False)
+
+    @needs_browser
+    def test_menu_has_two_left_edges_and_chapters_open_from_the_address(self):
+        import report
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "g.md"
+            src.write_text(self.SRC, encoding="utf-8")
+            report.build(src, Path(td) / "g", {"html"})
+            with sync_playwright() as pw:
+                browser = htmlkit.launch(pw)
+                pg = browser.new_page(viewport={"width": 1280, "height": 800})
+                errors = []
+                pg.on("pageerror", lambda e: errors.append(str(e)))
+                pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+                pg.goto((Path(td) / "g.html").as_uri() + "#c2-1")
+                pg.wait_for_timeout(200)
+                self.assertEqual(pg.evaluate("document.querySelector('.pg-body.on').id"), "c2")
+                edges = pg.evaluate("""() => [...document.querySelectorAll(
+                    '.side .brand img, .side .ver, .pg .n, .pg .t, .grp.on .subs a, .side-foot a')].map(e => {
+                    const r = document.createRange(); r.selectNodeContents(e);
+                    return Math.round((e.tagName === 'IMG' ? e : r).getBoundingClientRect().left); })""")
+                self.assertEqual(len(set(edges)), 2, edges)
+                pg.set_viewport_size({"width": 390, "height": 800})
+                pg.click(".menu-btn")
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "true")
+                pg.click('.pg[href="#c1"]')
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
+                self.assertEqual(pg.evaluate("[...document.querySelectorAll('.pg-body')].map(p => p.hidden)"), [False, True])
+                self.assertEqual(errors, [])
+                browser.close()
+
+
+class Editorial(unittest.TestCase):
+    """editorial.py: one big number and blocks sized by the data (guidelines.md, 数据可视化)."""
+    COMPARE = {"kind": "compare", "value": "+42%", "label": "迁移后查询变快",
+               "items": [{"name": "迁移前", "value": 1.0}, {"name": "迁移后", "value": 1.42}]}
+
+    def blocks(self, spec):
+        import editorial
+
+        return [sh for sh in editorial.shapes(spec)[1:] if sh[0] == "rect"]
+
+    def test_block_heights_follow_the_data_from_zero(self):
+        import editorial
+
+        a, b = self.blocks(self.COMPARE)
+        self.assertAlmostEqual(a[4] / b[4], 1.0 / 1.42, places=6)
+        self.assertEqual({a[2] + a[4], b[2] + b[4]}, {editorial.H})  # on the bottom edge
+        self.assertAlmostEqual(b[1] + b[3], editorial.W)              # packed to the right
+        vals = [3, 5, 4, 8]
+        steps = self.blocks({"kind": "trend", "value": "8", "label": "x",
+                             "items": [{"name": f"Q{i}", "value": v} for i, v in enumerate(vals, 1)]})
+        for st, v in zip(steps, vals):
+            self.assertAlmostEqual(st[4] / steps[-1][4], v / 8, places=6)
+            self.assertGreaterEqual(st[2], editorial.TOP - 1e-6)
+
+    def test_part_ring_angle_is_the_share(self):
+        import math
+        import editorial
+
+        polys = [sh for sh in editorial.shapes({"kind": "part", "value": "64%", "label": "x", "share": 64,
+                                                "name": "甲", "rest": "乙"}) if sh[0] == "poly"]
+        cx, cy = editorial.W - 24 - (editorial.H - editorial.TOP - 20), editorial.H
+        ex, ey = polys[0][1][len(polys[0][1]) // 2 - 1]  # the share's outer end
+        self.assertAlmostEqual(180 - math.degrees(math.atan2(cy - ey, ex - cx)), 180 * 0.64, places=4)
+
+    def test_the_emphasis_is_the_last_item_and_tags_read(self):
+        import editorial
+        from brandlib import contrast
+
+        a, b = self.blocks(self.COMPARE)
+        p = editorial.palette(False)
+        self.assertEqual((a[5], b[5]), (p["stone"], p["accent"]))
+        for sh in editorial.shapes({**self.COMPARE, "dark": True, "colour": "coral-2"}):
+            if sh[0] == "text" and sh[6] == "mono":
+                block = next(r for r in self.blocks({**self.COMPARE, "dark": True, "colour": "coral-2"})
+                             if r[1] <= sh[1] <= r[1] + r[3] and r[2] <= sh[2] <= r[2] + r[4])
+                self.assertGreaterEqual(contrast(block[5], sh[5]), 4.5)
+        self.assertNotIn("<use", editorial.svg(self.COMPARE))  # no glyph tiles in a data figure
+
+    def test_bad_specs_stop(self):
+        import editorial
+
+        for bad in ({**self.COMPARE, "items": [{"name": "a", "value": 0}, {"name": "b", "value": 1}]},
+                    {**self.COMPARE, "items": self.COMPARE["items"][:1]},
+                    {**self.COMPARE, "value": "+42.0000%"},
+                    {**self.COMPARE, "label": "很长" * 30},
+                    {**self.COMPARE, "colour": "orange"},
+                    {**self.COMPARE, "kind": "pie"},
+                    {**self.COMPARE, "size": 3},
+                    {"kind": "part", "value": "1", "label": "x", "share": 100, "name": "a", "rest": "b"},
+                    {"kind": "part", "value": "1", "label": "x", "share": 50, "name": "a"},
+                    {"kind": "hero", "value": "1", "label": "x"},
+                    {"kind": "hero", "value": "1", "label": "x", "caption": "很长的说明" * 8}):
+            with self.assertRaises(SystemExit, msg=bad):
+                editorial.svg(bad)
+        with self.assertRaises(SystemExit):
+            editorial.svg({**self.COMPARE, "source": "很长的来源" * 12}, source=True)
+
+    def test_report_blocks_are_numbered_with_the_charts(self):
+        import report
+
+        chart = '```chart\n{"chart": "bar", "categories": ["a"], "series": [{"name": "s", "values": [1]}], "card": {"title": "t"}}\n```\n\n'
+        ed = "```editorial\n" + json.dumps({**self.COMPARE, "source": "日志"}, ensure_ascii=False) + "\n```\n\n"
+        body, _ = report.body_html(chart + ed, BRAND)
+        self.assertIn('"figure": "图 1"', body)
+        self.assertIn('<span class="fig-no">图 2</span>来源：日志', body)
+        self.assertIn('data-mq-editorial="1"', body)
+        with self.assertRaises(SystemExit):
+            report.body_html("```editorial\n{\"kind\": \"compare\"}\n```\n", BRAND)
+
+    def test_report_blocks_need_a_source_and_work_inside_html(self):
+        import report
+
+        spec = json.dumps({**self.COMPARE, "source": "日志"}, ensure_ascii=False)
+        with self.assertRaises(SystemExit) as e:
+            report.body_html("```editorial\n" + json.dumps(self.COMPARE, ensure_ascii=False) + "\n```\n", BRAND)
+        self.assertIn("editorial block 1", str(e.exception))
+        body, _ = report.body_html(f'<div markdown="1">\n\n```editorial\n{spec}\n```\n\n</div>\n', BRAND)
+        self.assertIn('<span class="fig-no">图 1</span>', body)
+        self.assertNotIn('class="mq-editorial"', body)
+        bad = json.dumps({"kind": "part", "value": "1", "label": "x", "share": 50, "name": "很长的名字" * 6,
+                          "rest": "很长的名字" * 6, "source": "s"}, ensure_ascii=False)
+        with self.assertRaises(SystemExit) as e:  # a check inside shapes() also names the block
+            report.body_html(f"```editorial\n{bad}\n```\n", BRAND)
+        self.assertIn("editorial block 1", str(e.exception))
+
+    def test_tags_keep_the_values_precision(self):
+        import editorial
+
+        tags = [sh[3] for sh in editorial.shapes({**self.COMPARE, "items": [{"name": "a", "value": 1e-05},
+                                                                           {"name": "b", "value": 2.5e-05}]}) if sh[0] == "text" and sh[6] == "mono"]
+        self.assertEqual(tags, ["a 0.000010", "b 0.000025"])  # never scientific notation
+        big = [sh[3] for sh in editorial.shapes({**self.COMPARE, "items": [{"name": "a", "value": 1234567},
+                                                                          {"name": "b", "value": 2000000}]}) if sh[0] == "text" and sh[6] == "mono"]
+        self.assertEqual(big, ["a 1234567", "b 2000000"])
+
+    def test_default_emphasis_carries_a_tag_in_every_theme(self):
+        import editorial
+        from brandlib import contrast
+
+        for theme in [None] + sorted(p.stem for p in (BRAND / "tokens" / "themes").glob("*.json")):
+            with self.subTest(theme=theme):
+                old = brandlib.THEME
+                try:
+                    brandlib.THEME = theme
+                    ink = brandlib.load_tokens()["color"]["light"]["fg"]
+                    for dark in (False, True):
+                        a = editorial.palette(dark)["accent"]
+                        self.assertGreaterEqual(max(contrast(a, ink), contrast(a, "#FFFFFF")), 4.5, (theme, dark, a))
+                finally:
+                    brandlib.THEME = old
+
+    def test_deck_slide_checks_and_copy(self):
+        bad = {"slides": [{"type": "editorial", **self.COMPARE, "items": [{"name": "a", "value": -1}, {"name": "b", "value": 1}]}]}
+        with self.assertRaises(SystemExit):
+            mq.check_deck(bad)
+        mq.check_deck({"slides": [{"type": "editorial", **self.COMPARE}]})
+        c = copy_lint.read_deck({"slides": [{"type": "editorial", **self.COMPARE, "source": "日志"}]})
+        for t in ("+42%", "迁移后查询变快", "迁移前", "来源：日志"):
+            self.assertEqual(c.text.count(t), 1, t)
+        md = copy_lint.read_md("```editorial\n" + json.dumps(self.COMPARE, ensure_ascii=False) + "\n```\n")
+        self.assertIn("迁移后查询变快", md.text)
+
+
+class Treatment(unittest.TestCase):
+    """treatment.py: textures, spot illustrations, connect and launch (guidelines.md, 方块处理)."""
+
+    def test_same_input_same_bytes(self):
+        import treatment
+
+        self.assertEqual(treatment.art("texture", "wide"), treatment.art("texture", "wide"))
+        self.assertEqual(treatment.art("connect", "wide", text="甲"), treatment.art("connect", "wide", text="甲"))
+
+    def test_every_band_takes_an_equal_share_and_the_signature_is_one(self):
+        from collections import Counter
+
+        import treatment
+
+        share = Counter(treatment._bands(57, 32).values())
+        self.assertEqual(set(share), set(treatment.BANDS))
+        self.assertIn("primary", share)
+        self.assertLessEqual(max(share.values()) - min(share.values()), 1)
+
+    def test_tiles_use_every_glyph_but_the_mark_and_glyphs_read(self):
+        import motif
+        import treatment
+        from brandlib import contrast
+
+        cells = treatment.cells(20, 20, 10)
+        self.assertEqual({c[4] for c in cells}, set(range(1, 8)))
+        for c in cells:
+            self.assertGreaterEqual(contrast(c[5], motif.glyph_colour(c[5])), 3, c)
+
+    def test_spot_follows_its_object_and_text_stays_off_the_texture(self):
+        import re
+
+        import treatment
+
+        svg = treatment.art("spot", "square", "lock")
+        tiles = sum(row.count("#") for row in treatment.OBJECTS["lock"])
+        self.assertEqual(svg.count("<use "), tiles)
+        self.assertNotIn("<text", svg)
+        for kind in ("connect", "launch"):
+            svg = treatment.art(kind, "wide", text="一份源文件")
+            panel = re.search(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="#FFFFFF"/>', svg)
+            x, y, w, h = (float(v) for v in panel.groups())
+            for tx, ty in re.findall(r'<text x="([\d.]+)" y="([\d.]+)"', svg):
+                self.assertTrue(x <= float(tx) <= x + w and y <= float(ty) <= y + h, (kind, tx, ty))
+
+    def test_bad_input_stops(self):
+        import treatment
+
+        for args in (("sketch",), ("spot", "square"), ("spot", "square", "rocket"), ("texture", "wide", "key"),
+                     ("connect", "wide"), ("texture", "wide", None, "字"), ("connect", "wide", None, "很长的一行" * 12),
+                     ("launch", "square", None, "很长的标题" * 20), ("texture", "tall")):
+            with self.assertRaises(SystemExit, msg=args):
+                treatment.art(*args)
+
+    def test_art_command_writes_svg(self):
+        with tempfile.TemporaryDirectory() as td:
+            mq.main(["art", "connect", "--text", "一份源文件", "-o", f"{td}/a.svg"])
+            self.assertTrue((Path(td) / "a.svg").read_text().startswith("<svg"))
+            self.assertIn("@font-face", (Path(td) / "a.svg").read_text())  # the SVG carries its fonts
+            with self.assertRaises(SystemExit):
+                mq.main(["art", "texture", "-o", f"{td}/a.jpg"])
+            with self.assertRaises(SystemExit):  # banner text goes through the copy rules
+                mq.main(["art", "connect", "--text", "赋能全链路", "-o", f"{td}/b.svg"])
+
+    @needs_browser
+    def test_art_command_writes_png(self):
+        with tempfile.TemporaryDirectory() as td:
+            mq.main(["art", "spot", "--object", "key", "--size", "square", "-o", f"{td}/a.png"])
+            self.assertEqual((Path(td) / "a.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+
 class RenderFence(unittest.TestCase):
     def test_only_data_the_skill_and_the_linked_files_load(self):
         with tempfile.TemporaryDirectory() as td:
@@ -614,10 +897,11 @@ class FigureSamples(unittest.TestCase):
         c = brandlib.load_tokens()["color"]
         allowed = {v.upper() for group in ("brand", "light", "primary-scale") for v in c[group].values()}
         allowed |= {v.upper() for v in c["chart"]} | {c["dark"]["bg"].upper(), "#FFFFFF"}
+        tiles = {v.upper() for v in c["tile"].values()}  # block treatments are built from tiles
         for name, svg in figures.render().items():
             used = {h.upper() for h in re.findall(r"#[0-9A-Fa-f]{6}\b", svg)}
-            self.assertLessEqual(used, allowed, name)
-            if not name.startswith("illus"):
+            self.assertLessEqual(used, allowed | (tiles if name in figures.TREATMENTS else set()), name)
+            if name not in figures.TREATMENTS:
                 self.assertIn(f'viewBox="0 0 {figures.W} ', svg, name)
                 self.assertIn('data-mq-frame="1"', svg, name)
                 h = float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)"', svg).group(1))
@@ -750,6 +1034,30 @@ class DeckPptx(unittest.TestCase):
         ea = {r.font._rPr.find(deck_pptx.qn("a:ea")).get("typeface") for s in prs.slides[1].shapes if s.has_text_frame
               for p in s.text_frame.paragraphs for r in p.runs if r.text == "目录"}
         self.assertEqual(ea, {f["display"]["cjk"] + " Medium"})
+        # the logo takes the corner opposite the blocks: bottom-left on the cover and the closing slide
+        for slide in (cover, prs.slides[len(prs.slides) - 1]):
+            pic = next(s for s in slide.shapes if s.shape_type == 13)  # MSO_SHAPE_TYPE.PICTURE
+            self.assertLess(pic.left, prs.slide_width / 4)
+            self.assertGreater(pic.top + pic.height, prs.slide_height * 0.85)
+        ed = next(i for i, s in enumerate(spec["slides"]) if s["type"] == "editorial")
+        self.assertGreaterEqual(sum(1 for s in prs.slides[ed].shapes if s.shape_type == 1), 3)  # canvas and blocks
+
+    def test_native_area_stacks_and_radar_fills_without_alpha(self):
+        import deck_pptx
+        from pptx import Presentation
+
+        def slide(chart, n):
+            return {"type": "chart", "title": "t", "chart": chart, "native": True, "categories": ["a", "b", "c"],
+                    "series": [{"name": f"s{i}", "values": [1, 2, 3]} for i in range(n)]}
+
+        with tempfile.TemporaryDirectory() as td:
+            out = deck_pptx.build({"slides": [slide("area", 2), slide("radar", 1), slide("radar", 2)]}, Path(td) / "c.pptx")
+            prs = Presentation(str(out))
+        xml = [next(s for s in sl.shapes if s.has_chart).chart._chartSpace.xml for sl in prs.slides]
+        self.assertIn('<c:grouping val="stacked"/>', xml[0])
+        self.assertIn('<c:radarStyle val="filled"/>', xml[1])
+        self.assertNotIn('val="filled"', xml[2])
+        self.assertFalse(any("<a:alpha" in x for x in xml))
 
 
 class Themes(unittest.TestCase):

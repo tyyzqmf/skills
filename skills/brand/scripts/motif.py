@@ -9,7 +9,7 @@ fixed arrangement, the same in every document, so the blocks are what people lea
   - diagonal (对角): 2 tiles meeting corner to corner on a 45° line, like the logo's flying tail.
     Deck closing pages.
 layout() is the one geometry; svg() draws it for HTML and PDF, and deck_pptx.draw_motif draws the same
-shapes as native PowerPoint shapes. figures.py builds its sample illustrations from grid(), _mark() and draw().
+shapes as native PowerPoint shapes. treatment.py builds its textures and spot illustrations from tile().
 """
 from __future__ import annotations
 
@@ -112,29 +112,6 @@ def layout(name: str, unit: float, corner: str = "tr") -> tuple[list[tuple], flo
     return out, w * unit, h * unit
 
 
-def _mark(x: float, y: float, size: float, fill: str, tail: bool = True) -> list[tuple]:
-    """The logo mark with its top-left corner at (x, y); `size` is the whole mark, tail included."""
-    k = size / MARK_VIEW
-    out = [("poly", [(x + px * k, y + py * k) for px, py in BODY], fill)]
-    if tail:
-        out.append(("poly", [(x + px * k, y + py * k) for px, py in TAIL], fill))
-    return out
-
-
-def grid(x: float, y: float, w: float, h: float, step: float, bg: str, line: str) -> list[tuple]:
-    """Grid paper: a filled box ruled every `step`, with lines 1/40 of the step wide."""
-    out: list[tuple] = [("rect", x, y, w, h, bg)]
-    gx = x + step
-    while gx < x + w - step * 1e-3:
-        out.append(("line", gx, y, gx, y + h, line, step / 40))
-        gx += step
-    gy = y + step
-    while gy < y + h - step * 1e-3:
-        out.append(("line", x, gy, x + w, gy, line, step / 40))
-        gy += step
-    return out
-
-
 def svg(name: str, unit: float, corner: str = "tr", cls: str = "motif") -> str:
     """Inline SVG of layout(); its viewBox is the layout's box, so it scales without cropping a tile."""
     items, w, h = layout(name, unit, corner)
@@ -142,7 +119,7 @@ def svg(name: str, unit: float, corner: str = "tr", cls: str = "motif") -> str:
 
 
 def draw(items: list[tuple], w: float, h: float, cls: str = "motif") -> str:
-    """SVG of rect/line/poly shapes in a w x h box (figures.py draws its illustrations with it too)."""
+    """SVG of rect/line/poly shapes in a w x h box."""
     parts = []
     for sh in items:
         if sh[0] == "rect":

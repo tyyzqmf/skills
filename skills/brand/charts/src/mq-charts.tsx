@@ -36,8 +36,9 @@
  *     last tick (interval="preserveStartEnd"), so no label is cut
  *   - label and centre-text sizes follow the card's font size instead of fixed px
  *   - the plot fills the card instead of a fixed aspect ratio; pie slice strokes use the card colour
- *   - area charts are not stacked (chart-area-gradient stacks its two series; stacking would change
- *     what the reader compares)
+ *   - fills are solid: area charts with one series follow chart-area-default, several follow
+ *     chart-area-stacked; radar charts with several series follow chart-radar-lines-only. No gradient,
+ *     no opacity below 1 (guidelines.md, 数据可视化)
  *   - several series always get a legend, since PDF and PPT have no tooltip
  *   - in a report (spec.figure is set) the card is a figure (guidelines.md, 配图框架): the card's header
  *     becomes a centred title on a tint canvas, the chart sits on a white panel with the conclusion band,
@@ -256,7 +257,6 @@ function annotations(spec: ChartSpec, data: Record<string, string | number>[], h
 function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
   const animate = !window.MQ_STATIC && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   const { config, data, keys } = useSeries(spec)
-  const uid = React.useId().replace(/:/g, "")
   const multi = keys.length > 1
   const fmt = (v: unknown) => (v == null ? "" : `${v}${spec.unit ?? ""}`)
   const fill = "aspect-auto h-full w-full"
@@ -390,32 +390,26 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
   }
 
   if (spec.type === "area") {
-    // chart-area-gradient
+    // one series: chart-area-default; several: chart-area-stacked. Solid fills, no gradient and no
+    // opacity (guidelines.md: no gradients or transparency), so several series stack instead of overlapping
     return (
       <ChartContainer config={config} className={fill}>
         <AreaChart accessibilityLayer data={data} margin={{ top: spec.note ? 20 + fontPx * 1.6 : 5, left: side, right: side + thRoom }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" />
           {valueAxis}
-          <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+          <ChartTooltip cursor={false} content={<ChartTooltipContent indicator={multi ? "dot" : "line"} />} />
           {legend}
           {annotations(spec, data, false, true, 12)}
-          <defs>
-            {keys.map((k) => (
-              <linearGradient key={k} id={`${uid}-${k}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={`var(--color-${k})`} stopOpacity={0.8} />
-                <stop offset="95%" stopColor={`var(--color-${k})`} stopOpacity={0.1} />
-              </linearGradient>
-            ))}
-          </defs>
           {keys.map((k) => (
             <Area
               key={k}
               dataKey={k}
               type="natural"
-              fill={`url(#${uid}-${k})`}
-              fillOpacity={0.4}
+              fill={`var(--color-${k})`}
+              fillOpacity={1}
               stroke={`var(--color-${k})`}
+              stackId={multi ? "a" : undefined}
               isAnimationActive={animate}
             />
           ))}
@@ -479,7 +473,8 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
   }
 
   if (spec.type === "radar") {
-    // single series: chart-radar-dots; several: chart-radar-multiple + chart-radar-legend
+    // single series: chart-radar-dots with a solid fill; several: chart-radar-lines-only + chart-radar-legend
+    // (no opacity, so a filled series would hide the other one)
     return (
       <ChartContainer config={config} className={fill}>
         <RadarChart data={data}>
@@ -487,12 +482,14 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
           <PolarAngleAxis dataKey="category" />
           <PolarGrid />
           {legend}
-          {keys.map((k, j) => (
+          {keys.map((k) => (
             <Radar
               key={k}
               dataKey={k}
-              fill={`var(--color-${k})`}
-              fillOpacity={j === 0 ? 0.6 : undefined}
+              fill={multi ? "none" : `var(--color-${k})`}
+              fillOpacity={1}
+              stroke={`var(--color-${k})`}
+              strokeWidth={2}
               dot={multi ? undefined : { r: 4, fillOpacity: 1 }}
               isAnimationActive={animate}
             />

@@ -2,6 +2,8 @@
 
   python scripts/mq.py deck   SPEC.json -o out/name [--formats pptx,html,pdf]
   python scripts/mq.py report DOC.md    -o out/name [--formats html,pdf] [--cover light|dark|none]
+  python scripts/mq.py art    texture|spot|connect|launch -o out/name.svg|.png [--size square|wide]
+                              [--object key|ruler|funnel|lock] [--text "..."]
 
 `-o` is the output path without extension; each format adds its own (.pptx/.html/.pdf).
 Defaults: decks -> pptx,html,pdf; reports -> html,pdf.
@@ -31,7 +33,34 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--formats", default="html,pdf")
     r.add_argument("--cover", choices=["light", "dark", "none"], default="light")
     r.add_argument("--allow-copy", action="store_true", help="build even when copy_lint reports a FAIL")
+    t = sub.add_parser("art", help="block treatment (texture, spot illustration, connect, launch) -> svg / png")
+    t.add_argument("art", choices=["texture", "spot", "connect", "launch"])
+    t.add_argument("-o", "--out", type=Path, required=True, help="a .svg or .png file")
+    t.add_argument("--size", choices=["square", "wide"], default="wide", help="1280 x 1280 or 2000 x 1125")
+    t.add_argument("--object", choices=["key", "ruler", "funnel", "lock"], help="spot: the object to build")
+    t.add_argument("--allow-copy", action="store_true", help="write even when copy_lint reports a FAIL in --text")
+    t.add_argument("--text", help="connect: the line on the bar; launch: the title (\\n starts a new line)")
     a = ap.parse_args(argv)
+    if a.kind == "art":
+        import treatment
+
+        if a.out.suffix not in (".svg", ".png"):
+            raise SystemExit(f"art: -o must end in .svg or .png; got {a.out.name}")
+        text = a.text.replace("\\n", "\n") if a.text else None
+        if text:  # the line goes out on a banner: the same copy rules as every source
+            import copy_lint
+
+            fails = [f for f in copy_lint.lint(copy_lint.Copy(headings=[text], text=[text])) if f.level == "FAIL"]
+            if fails and not a.allow_copy:
+                raise SystemExit("art --text: " + "; ".join(f"{f.id} {f.msg}" for f in fails))
+        svg = treatment.art(a.art, a.size, a.object, text)
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        if a.out.suffix == ".svg":
+            a.out.write_text(treatment.with_fonts(svg), encoding="utf-8")
+        else:
+            treatment.png(svg, a.out)
+        print(a.out)
+        return
 
     formats = {f.strip().lower() for f in a.formats.split(",") if f.strip()}
     src = a.spec if a.kind == "deck" else a.markdown
@@ -78,6 +107,7 @@ SLIDE_FIELDS = {
     "stat": ({"value", "label"}, {"kicker", "text", "dark"}),
     "quote": ({"quote"}, {"by"}),
     "closing": (set(), {"title", "subtitle", "contacts"}),
+    "editorial": ({"kind", "value", "label"}, {"items", "share", "name", "rest", "caption", "dark", "colour", "source"}),
 }
 
 
@@ -111,6 +141,10 @@ def _check_fit(i: int, kind: str, sd: dict) -> None:
         raise SystemExit(f"slide {i} ({kind}): {what} {text!r} is {width(text)} wide, the slot holds {limit} "
                          f"(a CJK character counts 2). {fix}")
 
+    if kind == "editorial":  # the figure's own checks: data, fit and contrast
+        import editorial
+
+        editorial.shapes({k: v for k, v in sd.items() if k != "type"}, f"slide {i} (editorial)", source=True)
     tk = sd.get("takeaway") or {}
     if "value" in tk and width(tk["value"]) > FIT["takeaway"]:
         stop("takeaway value", tk["value"], FIT["takeaway"], "Keep just the number there and put the unit in the label.")

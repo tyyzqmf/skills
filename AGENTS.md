@@ -22,6 +22,7 @@ This repo is MingfeiQ's collection of agent skills, published as Claude Code plu
   (cd skills/artifacts && npm ci)
   py=$(bash skills/brand/setup.sh) && "$py" scripts/check.py
   ```
+- CI sets `MQ_NO_BROWSER=1`, which skips the brand tests marked `needs_browser` (the runner's Chromium gets no sandbox, and the toolkit never runs one without it). Run `scripts/check.py` locally before a commit so they run.
 - `claude plugin validate .` validates the marketplace manifest.
 - CI runs `scripts/check.py` and the Agent Skills reference validator (`skills-ref validate`, one skill at a time) on pull requests.
 - Security: `security.yml` runs gitleaks (committed secrets) on every push and pull request, and dependency-review (newly added vulnerable dependencies) on pull requests; `codeql.yml` runs CodeQL weekly and on demand. Dependabot (`.github/dependabot.yml`) opens one grouped update PR per ecosystem and folder a week, for releases at least 7 days old. Pin every action to a commit SHA with its version in a comment, and keep `persist-credentials: false` on checkout. `main` is protected: changes land through a pull request whose `check` passes.

@@ -80,11 +80,11 @@ a:active { opacity: .72; }
 
 /* ---------------------------------------------------------------- cover */
 .blocks { display: block; }  /* scripts/motif.py layouts; deck_html.blocks sets the place and size */
-.t-cover .logo { left: 72px; top: 58px; height: 33px; }
+.t-cover .logo { left: 72px; bottom: 58px; height: 33px; }  /* the corner opposite the blocks */
 .t-cover .main { left: 72px; top: 226px; width: 672px; }
 .t-cover .main .display { margin-top: 22px; }
 .t-cover .main .body { margin-top: 26px; color: var(--mq-muted); }
-.t-cover .cover-meta { left: 72px; bottom: 50px; display: flex; flex-direction: column; gap: 8px; line-height: 1.3; }
+.t-cover .cover-meta { left: 72px; top: 58px; display: flex; flex-direction: column; gap: 8px; line-height: 1.3; }
 .t-cover .panel-text { right: 72px; bottom: 50px; width: 400px; text-align: right; line-height: 1.3; font-size: 16px; }  /* 12 pt, as in PPTX */
 
 /* ---------------------------------------------------------------- agenda */
@@ -136,6 +136,7 @@ a:active { opacity: .72; }
 .t-table td.num:first-child { font-weight: 400; }  /* as in PPTX: a numeric first column is not bold */
 
 /* ---------------------------------------------------------------- stat / quote / closing */
+.t-editorial > svg { position: absolute; inset: 0; width: 100%; height: 100%; }  /* editorial.py, 960 x 540 */
 .t-stat > .k { left: 72px; top: 110px; }
 .t-stat .big { left: 66px; top: 150px; font-variant-numeric: tabular-nums; }  /* font-size from deck_html.stat_pt */
 .t-stat .lbl { left: 72px; top: 418px; width: 850px; font-size: 43px; font-variant-numeric: tabular-nums; }
@@ -143,7 +144,7 @@ a:active { opacity: .72; }
 .t-quote .bar { left: 72px; top: 182px; width: 8px; height: 307px; background: var(--mq-primary); }
 .t-quote .q { font-family: var(--mq-font-body); left: 130px; top: 173px; width: 908px; height: 288px; margin: 0; display: flex; align-items: center; font-weight: 400; font-size: 45px; line-height: 1.4; }
 .t-quote .by { left: 130px; top: 509px; color: var(--mq-muted); font-size: 18.7px; }
-.t-closing .logo { left: 72px; top: 58px; height: 33px; }
+.t-closing .logo { left: 72px; bottom: 58px; height: 33px; }  /* the corner opposite the blocks */
 .t-closing .display { left: 72px; top: 230px; width: 795px; }  /* as in PPTX: 70% of the content width */
 .t-closing .sub { left: 72px; top: 360px; width: 680px; color: var(--mq-muted); }
 .t-closing .contacts { left: 72px; top: 470px; font-size: 21px; line-height: 1.9; }
