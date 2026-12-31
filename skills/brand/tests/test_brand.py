@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,11 @@ import brandlib  # noqa: E402
 import copy_lint  # noqa: E402
 import htmlkit  # noqa: E402
 import mq  # noqa: E402
+
+
+# Tests that start Chromium. The CI runner sets MQ_NO_BROWSER=1: its Chromium can't get a sandbox, and the
+# toolkit never runs one without it. scripts/check.py runs them on a dev machine, where setup.sh wants Chromium.
+needs_browser = unittest.skipIf(os.environ.get("MQ_NO_BROWSER"), "MQ_NO_BROWSER is set: no sandboxed Chromium here")
 
 
 def lint_text(text: str, suffix: str = ".md") -> dict[str, list[str]]:
@@ -609,6 +615,7 @@ class Site(unittest.TestCase):
         with self.assertRaises(SystemExit):
             report.web_page({"title": "t", "web": "site"}, "<p>no chapters</p>", "none", False)
 
+    @needs_browser
     def test_menu_has_two_left_edges_and_chapters_open_from_the_address(self):
         import report
         from playwright.sync_api import sync_playwright
@@ -829,17 +836,21 @@ class Treatment(unittest.TestCase):
             with self.assertRaises(SystemExit, msg=args):
                 treatment.art(*args)
 
-    def test_art_command_writes_svg_and_png(self):
+    def test_art_command_writes_svg(self):
         with tempfile.TemporaryDirectory() as td:
             mq.main(["art", "connect", "--text", "一份源文件", "-o", f"{td}/a.svg"])
             self.assertTrue((Path(td) / "a.svg").read_text().startswith("<svg"))
-            mq.main(["art", "spot", "--object", "key", "--size", "square", "-o", f"{td}/a.png"])
-            self.assertEqual((Path(td) / "a.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
             self.assertIn("@font-face", (Path(td) / "a.svg").read_text())  # the SVG carries its fonts
             with self.assertRaises(SystemExit):
                 mq.main(["art", "texture", "-o", f"{td}/a.jpg"])
             with self.assertRaises(SystemExit):  # banner text goes through the copy rules
                 mq.main(["art", "connect", "--text", "赋能全链路", "-o", f"{td}/b.svg"])
+
+    @needs_browser
+    def test_art_command_writes_png(self):
+        with tempfile.TemporaryDirectory() as td:
+            mq.main(["art", "spot", "--object", "key", "--size", "square", "-o", f"{td}/a.png"])
+            self.assertEqual((Path(td) / "a.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
 
 class RenderFence(unittest.TestCase):
