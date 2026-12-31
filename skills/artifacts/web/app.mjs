@@ -1,7 +1,9 @@
 // Request routing. No AWS SDK here: S3 access goes through the injected `store` (see store.mjs).
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { READ_MAX, refsIn } from '../lib/page-refs.mjs';
 import { mergeIndexes, search } from '../lib/search.mjs';
 import { clearCookie, COOKIE, parseCookies, parseSessionKey, safeNext, sessionCookie, signSession, verifyPassword, verifySession } from './auth.mjs';
 import { listPage, loginPage, markdownPage, notFoundPage, viewPage } from './pages.mjs';
@@ -24,7 +26,8 @@ const CRAWLER_UA = /amazon-Quick-on-behalf-of-|bedrockbot/i;
 // A header that passed is remembered this long, so a crawl doesn't run scrypt on every request.
 const BASIC_REMEMBER_MS = 10 * 60 * 1000;
 const BASIC_REMEMBER_MAX = 100;
-// Entries with this tag never reach a Basic client: not in its lists or the sitemap, and their pages and files are 404s.
+// Marks an entry no AI may read (noAi): in its note (`artifacts note <file> 禁止AI读取`, kept across versions), its tags,
+// or `禁止AI` in its path. Such an entry and the files its page loads never reach a Basic client.
 export const NO_AI_TAG = '禁止AI读取';
 const SITEMAP_MAX = 50_000; // URLs one sitemap may hold
 
@@ -55,17 +58,8 @@ for (const dir of ['', 'fonts/']) {
   }
 }
 
-const noAi = (e) => Array.isArray(e.tags) && e.tags.includes(NO_AI_TAG);
-
-/**
- * Which entries a Basic client may not have: those tagged NO_AI_TAG, and every entry in a tagged entry's folder or
- * below, since that is where the images a tagged page loads sit (each is an entry of its own, untagged). Not for a
- * folder only one or two levels deep (/tmp, /home/u): a note dropped there mustn't hide everything else.
- */
-function noAiFilter(list) {
-  const dirs = list.filter(noAi).map((e) => [e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]).filter(([, d]) => d.split('/').length > 4);
-  return (e) => noAi(e) || dirs.some(([m, d]) => e.machine === m && e.path.startsWith(d));
-}
+// Not the tags alone: a new version's description rewrites them.
+const noAi = (e) => String(e.note ?? '').includes(NO_AI_TAG) || (Array.isArray(e.tags) && e.tags.includes(NO_AI_TAG)) || e.path.includes('禁止AI');
 
 /** A store error meaning the object or version does not exist. */
 export class NotFound extends Error {}
@@ -121,6 +115,52 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   const attempts = new Map();
   let total = 0; // sum of attempts' counts
   const basicOk = new Map(); // sha256 of an Authorization header that passed -> until when it counts
+  const basicChecking = new Map(); // sha256 of a header being checked -> Promise of {passed} or {retry}
+  const shownBy = new Map(); // `${key} ${versionId}` of a noAi page -> the absolute paths it loads, or null when too big
+
+  /**
+   * Which entries a Basic client may not have: noAi ones, and the files a noAi page loads (each is an entry of its
+   * own, unmarked). The page's current version is read from the store once per version; a page too big to read hides
+   * its whole folder instead.
+   */
+  async function noAiFilter(list) {
+    const hidden = new Set();
+    const folders = [];
+    for (const e of list.filter(noAi)) {
+      hidden.add(`${e.machine} ${e.path}`);
+      if (e.type !== 'html' && e.type !== 'md') continue;
+      const id = `${e.key} ${e.versionId}`;
+      if (!shownBy.has(id)) shownBy.set(id, await pageLoads(e));
+      const paths = shownBy.get(id);
+      if (paths) for (const p of paths) hidden.add(`${e.machine} ${p}`);
+      else folders.push([e.machine, e.path.slice(0, e.path.lastIndexOf('/') + 1)]);
+    }
+    return (e) => hidden.has(`${e.machine} ${e.path}`) || folders.some(([m, d]) => e.machine === m && e.path.startsWith(d));
+  }
+
+  /** The absolute paths page e's current version loads (refsIn, as the watcher reads them), or null when too big. */
+  async function pageLoads(e) {
+    let obj;
+    try {
+      obj = await store.get(e.key, null);
+    } catch (err) {
+      if (err instanceof NotFound) return [];
+      throw err;
+    }
+    if (obj.size > READ_MAX) {
+      obj.body.destroy?.();
+      return null;
+    }
+    const out = [];
+    for (const r of refsIn(await streamToString(obj.body), e.type)) {
+      try {
+        out.push(posix.resolve(posix.dirname(e.path), decodeURIComponent(r.replace(/[?#].*$/, ''))));
+      } catch {
+        // a malformed %-escape: not a path
+      }
+    }
+    return out;
+  }
 
   const forget = (ip, a) => {
     if (attempts.get(ip) !== a) return; // already expired by another request
@@ -129,7 +169,8 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
   };
   /**
    * One password attempt from req's client, on the budget the login form and Basic auth share. {retry: seconds} when
-   * the client is locked out, else {ok(), fail()}: ok clears its failures, fail waits out the slowdown.
+   * the client is locked out, else {ok(), undo(), fail()}: ok clears the client's failures, undo takes back only this
+   * attempt, fail waits out the slowdown.
    */
   function attempt(req) {
     const t = now();
@@ -145,32 +186,48 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     // Counted before the check, so parallel guesses cannot all slip in before the first one fails.
     a.count++;
     total++;
-    return { ok: () => forget(ip, a), fail: () => new Promise((r) => setTimeout(r, busy ? failDelayMs * 5 : failDelayMs)) };
+    return {
+      ok: () => forget(ip, a),
+      undo: () => {
+        if (attempts.get(ip) !== a) return;
+        a.count--;
+        total--;
+        if (!a.count) attempts.delete(ip);
+      },
+      fail: () => new Promise((r) => setTimeout(r, busy ? failDelayMs * 5 : failDelayMs)),
+    };
   }
 
   /** Whether req's `Authorization: Basic` header passes; when it doesn't, the 401 or 429 has been sent. */
   async function basicAuth(req, res, header) {
     const id = createHash('sha256').update(header).digest('hex');
     if ((basicOk.get(id) ?? 0) > now()) return true;
-    const challenge = { 'WWW-Authenticate': 'Basic realm="artifacts", charset="UTF-8"' };
+    // Requests with the same header while it is being checked wait for that check: a crawl opens many at once, and
+    // each would otherwise spend an attempt and lock the crawler out of a new instance.
+    if (!basicChecking.has(id)) basicChecking.set(id, checkBasic(req, header, id).finally(() => basicChecking.delete(id)));
+    const r = await basicChecking.get(id);
+    if (r.passed) return true;
+    if (r.retry) send(res, 429, 'Too Many Requests', { 'Retry-After': String(r.retry) });
+    else send(res, 401, 'Unauthorized', { 'WWW-Authenticate': 'Basic realm="artifacts", charset="UTF-8"' });
+    return false;
+  }
+
+  async function checkBasic(req, header, id) {
     const a = attempt(req);
-    if (a.retry) {
-      send(res, 429, 'Too Many Requests', { 'Retry-After': String(a.retry) });
-      return false;
-    }
+    if (a.retry) return { retry: a.retry };
     const raw = Buffer.from(header.slice('Basic '.length).trim(), 'base64').toString('utf8');
     const colon = raw.indexOf(':');
     const passed = (await verifyPassword(colon < 0 ? '' : raw.slice(colon + 1), passwordHash)) && raw.slice(0, colon) === BASIC_USER;
     if (!passed) {
       await a.fail();
-      send(res, 401, 'Unauthorized', challenge);
-      return false;
+      return { passed };
     }
-    a.ok();
+    // Only this attempt is taken back: crawlers may share an address with someone guessing, whose failures stay.
+    a.undo();
     if (basicOk.size >= BASIC_REMEMBER_MAX) basicOk.clear(); // bounded: forgetting only costs a scrypt
     for (const [k, until] of basicOk) if (until <= now()) basicOk.delete(k);
     basicOk.set(id, now() + BASIC_REMEMBER_MS);
-    return true;
+    return { passed };
   }
 
   async function entries() {
@@ -245,7 +302,7 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     if (!k) return send(res, 404, 'Not Found');
     // previews/<machine><path>.pdf and .jpg belong to files/<machine><path>
     const all = crawler && (await entries());
-    const kept = all && noAiFilter(all);
+    const kept = all && (await noAiFilter(all));
     if (crawler && all.some((e) => kept(e) && (k === e.key || k.startsWith(`previews/${e.key.slice('files/'.length)}.`)))) {
       return send(res, 404, 'Not Found');
     }
@@ -284,9 +341,12 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
 
   /** Every entry's current file, for crawlers: the list page shows 48 and loads the rest as it scrolls. */
   async function sitemap(req, res, list) {
-    const origin = `https://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
+    // The first X-Forwarded-Host hop, else Host; only a plain host name and port.
+    const host = [req.headers['x-forwarded-host']?.split(',')[0].trim(), req.headers.host].find((h) => /^[a-z0-9.-]+(?::\d+)?$/i.test(h ?? ''));
+    if (!host) return send(res, 400, 'Bad Request');
+    const origin = `https://${host}`;
     const all = await list();
-    const kept = noAiFilter(all);
+    const kept = await noAiFilter(all);
     const urls = all
       .filter((e) => !kept(e))
       .sort((a, b) => String(b.uploaded ?? '').localeCompare(String(a.uploaded ?? '')))
@@ -312,7 +372,7 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     if (path === '/login') return login(req, res, url);
     if (path === '/logout' && req.method === 'POST') return send(res, 303, '', { Location: '/login', 'Set-Cookie': clearCookie });
 
-    // A Basic client (a crawler) sees everything but entries tagged NO_AI_TAG; a signed-in browser sees everything.
+    // A Basic client (a crawler) sees everything but noAi entries and what their pages load; a signed-in browser sees all.
     let crawler = false;
     if (!verifySession(key, parseCookies(req.headers.cookie)[COOKIE], now())) {
       const auth = req.headers.authorization ?? '';
@@ -329,7 +389,7 @@ export function createApp({ store, passwordHash, sessionKey, renderMarkdown, now
     const list = async () => {
       const all = await entries();
       if (!crawler) return all;
-      const kept = noAiFilter(all);
+      const kept = await noAiFilter(all);
       return all.filter((e) => !kept(e));
     };
 

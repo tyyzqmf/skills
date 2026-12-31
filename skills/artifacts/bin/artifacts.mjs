@@ -108,7 +108,7 @@ function cfnDeploy(stack, region, params) {
 /** Hash of the web sources; the zip is rebuilt and re-uploaded only when it changes. */
 function webSourceHash() {
   const h = createHash("sha256");
-  const files = [path.join(SKILL_DIR, "lib", "search.mjs")];
+  const files = [path.join(SKILL_DIR, "lib", "search.mjs"), path.join(SKILL_DIR, "lib", "page-refs.mjs")];
   const addDir = (d) => {
     for (const ent of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (ent.name === "node_modules") continue;
@@ -141,6 +141,7 @@ async function uploadWebCode(s3, bucket) {
     });
     fs.mkdirSync(path.join(build, "lib"));
     fs.copyFileSync(path.join(SKILL_DIR, "lib", "search.mjs"), path.join(build, "lib", "search.mjs"));
+    fs.copyFileSync(path.join(SKILL_DIR, "lib", "page-refs.mjs"), path.join(build, "lib", "page-refs.mjs"));
     log("installing web dependencies");
     sh("npm", ["ci", "--omit=dev", "--no-audit", "--no-fund", "--no-update-notifier", "--loglevel=error"], { cwd: path.join(build, "web") });
     const zip = path.join(build, "web.zip");

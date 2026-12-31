@@ -533,9 +533,11 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     ['files/m/tmp/report.md', body('# 报告')],
     ['files/m/tmp/secret.md', body('# 敏感')],
     ['previews/m/tmp/secret.md.jpg', body('JPG')],
-    ['files/m/home/u/deal/memo.html', body('<img src="img/a.png">')],
-    ['files/m/home/u/deal/img/a.png', body('PNG')],
-    ['files/m/home/u/other/b.png', body('PNG')],
+    ['files/m/tmp/proj/docs/memo.html', body('<img src="../img/a%20b.png?v=2"><a href="next.png">x</a>')],
+    ['files/m/tmp/proj/img/a b.png', body('PNG')],
+    ['files/m/tmp/proj/docs/next.png', body('PNG')],
+    ['files/m/home/u/禁止AI/plan.md', body('# 计划')],
+    ['files/m/home/u/notes/n.md', body('# 笔记')],
   ]);
   const pick = (key) => {
     const o = objects.get(key);
@@ -546,10 +548,14 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     indexes: async () => [{ machine: 'm', items: {
       '/tmp/report.md': { key: 'files/m/tmp/report.md', path: '/tmp/report.md', name: 'report.md', machine: 'm', type: 'md', title: '周报', uploaded: '2026-12-02T00:00:00Z' },
       '/tmp/secret.md': { key: 'files/m/tmp/secret.md', path: '/tmp/secret.md', name: 'secret.md', machine: 'm', type: 'md', title: '内部', tags: ['内部敏感', NO_AI_TAG], uploaded: '2026-12-03T00:00:00Z' },
-      // a tagged page and the image it loads, an untagged entry of its own; and a file elsewhere
-      '/home/u/deal/memo.html': { key: 'files/m/home/u/deal/memo.html', path: '/home/u/deal/memo.html', name: 'memo.html', machine: 'm', type: 'html', tags: [NO_AI_TAG], uploaded: '2026-12-01T00:00:00Z' },
-      '/home/u/deal/img/a.png': { key: 'files/m/home/u/deal/img/a.png', path: '/home/u/deal/img/a.png', name: 'a.png', machine: 'm', type: 'image', uploaded: '2026-12-01T00:00:00Z' },
-      '/home/u/other/b.png': { key: 'files/m/home/u/other/b.png', path: '/home/u/other/b.png', name: 'b.png', machine: 'm', type: 'image', uploaded: '2026-11-30T00:00:00Z' },
+      // a page marked by its note (a new version's description rewrites tags, never the note), the image it loads
+      // from a folder beside its own (an unmarked entry), and a file it only links to
+      '/tmp/proj/docs/memo.html': { key: 'files/m/tmp/proj/docs/memo.html', path: '/tmp/proj/docs/memo.html', name: 'memo.html', machine: 'm', type: 'html', note: '禁止AI读取', tags: ['合同'], versionId: 'v1', uploaded: '2026-12-01T00:00:00Z' },
+      '/tmp/proj/img/a b.png': { key: 'files/m/tmp/proj/img/a b.png', path: '/tmp/proj/img/a b.png', name: 'a b.png', machine: 'm', type: 'image', uploaded: '2026-12-01T00:00:00Z' },
+      '/tmp/proj/docs/next.png': { key: 'files/m/tmp/proj/docs/next.png', path: '/tmp/proj/docs/next.png', name: 'next.png', machine: 'm', type: 'image', uploaded: '2026-11-30T00:00:00Z' },
+      // marked by its path
+      '/home/u/禁止AI/plan.md': { key: 'files/m/home/u/禁止AI/plan.md', path: '/home/u/禁止AI/plan.md', name: 'plan.md', machine: 'm', type: 'md', uploaded: '2026-11-29T00:00:00Z' },
+      '/home/u/notes/n.md': { key: 'files/m/home/u/notes/n.md', path: '/home/u/notes/n.md', name: 'n.md', machine: 'm', type: 'md', uploaded: '2026-11-28T00:00:00Z' },
     } }],
     versions: async (key) => (objects.get(key)?.versions ?? []).map(({ versionId, lastModified, body: b }) => ({ versionId, lastModified, size: b.length })),
     head: async (key) => ({ size: Buffer.byteLength(pick(key).body) }),
@@ -580,13 +586,14 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     const xml = await map.text();
     assert.ok(xml.includes(`<loc>https://${new URL(base).host}/files/files/m/tmp/report.md</loc><lastmod>2026-12-02T00:00:00Z</lastmod>`), xml);
     assert.ok(!xml.includes('secret'), xml);
-    assert.ok(!xml.includes('/deal/'), xml); // the tagged page and the image it loads
-    assert.ok(xml.includes('/other/b.png'), xml); // /tmp/secret.md is too shallow to hide its folder
+    assert.ok(!xml.includes('memo.html') && !xml.includes('/img/'), xml); // the marked page and the image it loads
+    assert.ok(!xml.includes('plan.md'), xml);
+    assert.ok(xml.includes('/docs/next.png') && xml.includes('/notes/n.md'), xml); // a link isn't a load
     assert.equal((await get('/files/files/m/tmp/report.md', ok)).status, 200);
     // the tagged entry, its page, its file and its cover are not there for a Basic client
     const found = await (await get('/api/search', ok)).json();
-    assert.deepEqual(found.items.map((e) => e.name).sort(), ['b.png', 'report.md']);
-    for (const p of ['/view/files/m/tmp/secret.md', '/files/files/m/tmp/secret.md', '/files/previews/m/tmp/secret.md.jpg', '/files/files/m/home/u/deal/img/a.png', '/view/files/m/home/u/deal/img/a.png']) {
+    assert.deepEqual(found.items.map((e) => e.name).sort(), ['n.md', 'next.png', 'report.md']);
+    for (const p of ['/view/files/m/tmp/secret.md', '/files/files/m/tmp/secret.md', '/files/previews/m/tmp/secret.md.jpg', '/files/files/m/tmp/proj/img/a%20b.png', '/view/files/m/tmp/proj/docs/memo.html', `/files/files/m/home/u/${encodeURIComponent('禁止AI')}/plan.md`]) {
       assert.equal((await get(p, ok)).status, 404, p);
     }
     // a signed-in browser still sees it, and the sitemap leaves it out for everyone
@@ -607,5 +614,15 @@ test('crawlers sign in with Basic auth as mingfeiq, get a sitemap, and never rea
     assert.equal((await get('/', ok)).status, 200);
   } finally {
     server.close();
+  }
+
+  // a crawl opening many requests at once on a new instance spends one attempt, not one per request
+  const fresh = createServer(createApp({ store, passwordHash: await hashPassword('pw'), sessionKey, renderMarkdown: (t) => t, failDelayMs: 0 })).listen(0, '127.0.0.1');
+  await once(fresh, 'listening');
+  try {
+    const statuses = await Promise.all(Array.from({ length: 20 }, () => fetch(`http://127.0.0.1:${fresh.address().port}/sitemap.xml`, { headers: ok }).then((r) => r.status)));
+    assert.deepEqual([...new Set(statuses)], [200]);
+  } finally {
+    fresh.close();
   }
 });
