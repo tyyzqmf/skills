@@ -1,6 +1,7 @@
 """Fast checks for the brand toolkit (no browser). Run: .venv/bin/python -m unittest discover tests"""
 from __future__ import annotations
 
+import itertools
 import json
 import sys
 import tempfile
@@ -439,44 +440,63 @@ class Figures(unittest.TestCase):
 
 
 class Motif(unittest.TestCase):
-    def test_same_title_same_cover(self):
+    LAYOUTS = (("field", "tr"), ("field", "br"), ("step", "br"), ("diagonal", "tr"))
+
+    def test_layouts_are_fixed(self):
         import motif
 
-        self.assertEqual(motif.svg("品牌[[规范]]", 210, 101), motif.svg("品牌规范", 210, 101))
-        self.assertEqual(motif.shapes("一行\n两行", 4.8, 7.5, True), motif.shapes("一行 两行", 4.8, 7.5, True))
-        self.assertNotEqual(motif.svg("品牌规范", 210, 101), motif.svg("文档系统", 210, 101))
+        self.assertNotIn("random", vars(motif))  # the same blocks on every document, whatever its title
+        for name, corner in self.LAYOUTS:
+            self.assertEqual(motif.svg(name, 10, corner), motif.svg(name, 10, corner))
 
-    def test_shapes_stay_inside_and_use_the_accent_once(self):
+    def test_tiles_stay_inside_and_never_overlap(self):
         import motif
 
-        accent = brandlib.load_tokens()["color"]["brand"]["accent"]
-        for n in range(40):
-            for w, h, dark in ((210, 101, False), (880, 200, False), (390, 200, False), (4.8, 7.5, True),
-                               (4.8, 7.5 - 150 / 96, True)):
-                sh = motif.shapes(f"标题 {n}", w, h, dark)
-                pts = [p for s in sh if s[0] == "poly" for p in s[1]]
-                pts += [(s[1], s[2]) for s in sh if s[0] == "rect"] + [(s[1] + s[3], s[2] + s[4]) for s in sh if s[0] == "rect"]
-                for x, y in pts:
-                    self.assertTrue(-1e-6 <= x <= w + 1e-6 and -1e-6 <= y <= h + 1e-6, (n, w, h, x, y))
-                self.assertLessEqual(sum(1 for s in sh if s[0] == "poly" and s[2] == accent), 2)  # body + tail
+        for name, corner in self.LAYOUTS:
+            for unit in (1.2, 26.25, 50):
+                items, w, h = motif.layout(name, unit, corner)
+                rects = [s for s in items if s[0] == "rect"]
+                self.assertEqual(len(rects), len(motif.LAYOUTS[name][0]))
+                for _, x, y, rw, rh, _ in rects:
+                    self.assertTrue(-1e-9 <= x and x + rw <= w + 1e-9 and -1e-9 <= y and y + rh <= h + 1e-9, (name, x, y))
+                for a, b in itertools.combinations(rects, 2):
+                    ox = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+                    oy = min(a[2] + a[4], b[2] + b[4]) - max(a[2], b[2])
+                    self.assertFalse(ox > 1e-9 and oy > 1e-9, (name, a, b))
+                for px, py in (p for s in items if s[0] == "poly" for p in s[1]):
+                    self.assertTrue(-1e-9 <= px <= w + 1e-9 and -1e-9 <= py <= h + 1e-9)
 
-
-    def test_pptx_and_html_covers_get_the_same_shapes(self):
-        import deck_html
-        import deck_pptx
+    def test_glyphs_use_right_angles_and_45_degrees(self):
         import motif
 
-        for panel_text in (False, True):
-            w, h = deck_html.cover_panel(panel_text)
-            self.assertAlmostEqual(w, deck_pptx.SW * deck_pptx.LAY["cover-panel-ratio"])
-            self.assertAlmostEqual(h * 96, 720 - (deck_html.PANEL_TEXT_H if panel_text else 0))
-        spec = {"title": "MingfeiQ\n[[文档系统]]"}
-        ctx = deck_html.Ctx({"slides": [spec]})
-        html_cover = deck_html.s_cover(ctx, spec, 1)
-        art = motif.svg("MingfeiQ 文档系统", *deck_html.cover_panel(False), dark=True, cls="abs cover-art")
-        self.assertIn(art.split(">", 1)[1], html_cover)
-        self.assertNotIn('class="abs panel"', html_cover)
-        self.assertIn('class="abs panel"', deck_html.s_cover(ctx, {**spec, "panel_text": "x"}, 1))
+        self.assertEqual(len(motif.GLYPHS), 8)
+        for name, polys in motif.GLYPHS:
+            for poly in polys:
+                for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+                    dx, dy = abs(x2 - x1), abs(y2 - y1)
+                    self.assertTrue(dx < 1e-6 or dy < 1e-6 or abs(dx - dy) < 1e-6, (name, x1, y1, x2, y2))
+                    self.assertTrue(all(18 - 1e-6 <= v <= 82 + 1e-6 for v in (x1, y1)), name)
+
+    def test_every_layout_carries_the_signature_and_puts_the_mark_at_an_end(self):
+        import motif
+
+        for name, (cells, _w, _h) in motif.LAYOUTS.items():
+            self.assertIn("primary", [c[4] for c in cells], name)
+            marks = [i for i, c in enumerate(cells) if c[3] == motif.MARK]
+            self.assertTrue(set(marks) <= {0, len(cells) - 1}, name)
+            if name != "field":  # a small group never repeats a colour
+                self.assertEqual(len({c[4] for c in cells}), len(cells), name)
+
+    def test_glyphs_read_on_every_tile(self):
+        import motif
+
+        c = brandlib.load_tokens()["color"]
+        ink = c["light"]["fg"]
+        for fill in [c["brand"]["primary"], *c["tile"].values()]:
+            g = motif.glyph_colour(fill)
+            other = "#FFFFFF" if g == ink else ink
+            self.assertGreaterEqual(brandlib.contrast(fill, g), brandlib.contrast(fill, other))
+            self.assertGreaterEqual(brandlib.contrast(fill, g), 3, fill)
 
     def test_every_theme_draws_from_its_tokens(self):
         import motif
@@ -486,19 +506,57 @@ class Motif(unittest.TestCase):
             for theme in [None] + [f.stem for f in (BRAND / "tokens" / "themes").glob("*.json")]:
                 brandlib.THEME = theme
                 c = brandlib.load_tokens()["color"]
-                allowed = ({v for k in ("brand", "light", "dark") for v in c[k].values()}
-                           | set(c["primary-scale"].values()) | set(c["chart"]) | {"#FFFFFF"})
-                for dark in (False, True):
-                    used = {s[5] if s[0] == "line" else s[-1] for s in motif.shapes("配色", 210, 101, dark)}
+                allowed = set(c["tile"].values()) | {c["brand"]["primary"], c["light"]["fg"], "#FFFFFF"}
+                for name, corner in self.LAYOUTS:
+                    used = {s[-1] for s in motif.layout(name, 1, corner)[0]}
                     self.assertLessEqual(used, allowed, theme)
+                    self.assertIn(c["brand"]["primary"], used, theme)
         finally:
             brandlib.THEME = old
 
-    def test_bad_sizes_stop(self):
+    def test_bad_input_stops(self):
         import motif
 
+        for args in (("field", 0), ("cloud", 1), ("field", 1, "bl")):
+            with self.assertRaises(SystemExit):
+                motif.layout(*args)
         with self.assertRaises(SystemExit):
-            motif.shapes("t", 0, 10)
+            motif.colour("mint")
+
+    def test_pptx_and_html_slides_get_the_same_blocks(self):
+        import deck_html
+        import motif
+
+        ctx = deck_html.Ctx({"slides": [{}]})
+        builders = {"cover": (deck_html.s_cover, {"title": "MingfeiQ"}), "section": (deck_html.s_section, {"title": "颜色"}),
+                    "closing": (deck_html.s_closing, {})}
+        for kind, (fn, spec) in builders.items():
+            items, x, y, w, h = deck_html.blocks(kind)
+            self.assertAlmostEqual(x + w, deck_html.SW)  # pushed into its corner
+            self.assertTrue(abs(y) < 1e-9 or abs(y + h - deck_html.SH) < 1e-9)
+            self.assertIn(motif.draw(items, w, h).split(">", 1)[1], fn(ctx, spec, 1))
+
+
+class Tokens(unittest.TestCase):
+    def test_chart_colours_reach_3_to_1_on_their_background(self):
+        old = brandlib.THEME
+        try:
+            for theme in [None] + [f.stem for f in (BRAND / "tokens" / "themes").glob("*.json")]:
+                brandlib.THEME = theme
+                c = brandlib.load_tokens()["color"]
+                for key, bg in (("chart", c["light"]["bg"]), ("chart-dark", c["dark"]["bg"])):
+                    self.assertEqual(len(c[key]), 6)
+                    for col in c[key]:
+                        self.assertGreaterEqual(brandlib.contrast(col, bg), 3, (theme, key, col))
+        finally:
+            brandlib.THEME = old
+
+    def test_text_colours_reach_4_5_to_1(self):
+        c = brandlib.load_tokens()["color"]
+        for mode in ("light", "dark"):
+            for key in ("fg", "muted"):
+                for bg in ("bg", "surface", "tint"):
+                    self.assertGreaterEqual(brandlib.contrast(c[mode][key], c[mode][bg]), 4.5, (mode, key, bg))
 
 
 class RenderFence(unittest.TestCase):
@@ -661,12 +719,10 @@ class DeckPptx(unittest.TestCase):
             out = deck_pptx.build(spec, Path(td) / "d.pptx")
             prs = Presentation(str(out))
         cover = prs.slides[0]
-        w, h = deck_pptx.cover_panel(True)
-        polys = sum(1 for s in motif.shapes(spec["slides"][0]["title"], w, h, True) if s[0] == "poly")
-        self.assertEqual(sum(1 for s in cover.shapes if s.shape_type == 5), polys)  # MSO_SHAPE_TYPE.FREEFORM
-        strip_top, strip_h = deck_pptx.Inches(h), deck_pptx.Inches(deck_pptx.SH - h)
-        self.assertTrue(any(s.shape_type == 1 and abs(s.top - strip_top) < 2 and abs(s.height - strip_h) < 2
-                            for s in cover.shapes))  # the panel_text strip under the motif
+        items = deck_pptx.blocks("cover")[0]
+        self.assertEqual(sum(1 for s in cover.shapes if s.shape_type == 5),  # MSO_SHAPE_TYPE.FREEFORM
+                         sum(1 for s in items if s[0] == "poly"))
+        self.assertTrue(any(s.has_text_frame and s.text_frame.text == spec["slides"][0]["panel_text"] for s in cover.shapes))
 
         def faces(slide, text):
             return {r.font._rPr.find(deck_pptx.qn("a:latin")).get("typeface")
@@ -677,6 +733,12 @@ class DeckPptx(unittest.TestCase):
         self.assertEqual(faces(cover, spec["slides"][0]["date"]), {mono})
         self.assertEqual(faces(prs.slides[1], f"02 / {len(spec['slides']):02d}"), {mono})
         self.assertEqual(faces(prs.slides[1], "01"), {mono})  # agenda number
+        # weight 500 has no switch in PowerPoint: headings name the Medium faces, Latin and CJK
+        f = brandlib.load_tokens()["font"]
+        self.assertEqual(faces(prs.slides[1], "目录"), {f["display"]["latin"] + " Medium"})
+        ea = {r.font._rPr.find(deck_pptx.qn("a:ea")).get("typeface") for s in prs.slides[1].shapes if s.has_text_frame
+              for p in s.text_frame.paragraphs for r in p.runs if r.text == "目录"}
+        self.assertEqual(ea, {f["display"]["cjk"] + " Medium"})
 
 
 class Themes(unittest.TestCase):

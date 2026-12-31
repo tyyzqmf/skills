@@ -101,7 +101,7 @@ def check_deck(spec: dict) -> None:
 
 # Big type has fixed slots on the 16:9 grid. Measured in display width (a CJK character counts 2):
 # beyond these the text wraps over the line below it in the PPT. Measured from the slot sizes.
-FIT = {"takeaway": 5, "stat": 9, "cover_line": 18, "cover_lines": 2}
+FIT = {"takeaway": 5, "stat": 9, "cover_line": 16, "cover_lines": 2}
 
 
 def _check_fit(i: int, kind: str, sd: dict) -> None:

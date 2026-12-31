@@ -13,20 +13,20 @@ Spec 结构：
 { "title": "右下角显示的演示标题", "footer": "左下角的短文字（可选）", "slides": [ { "type": "cover", ... } ] }
 ```
 
-文字里用 `[[...]]` 包住的部分显示为品牌色，`\n` 表示换行。完整示例见 [example-deck.json](example-deck.json)。
+文字只用墨黑或白，`[[...]]` 标记不再变色（旧文档里写了也不影响）。`\n` 表示换行。完整示例见 [example-deck.json](example-deck.json)。
 
 | type | 底色 | 字段 |
 |---|---|---|
-| `cover` | 深色 + 封面图形（由标题生成） | `title` `kicker` `subtitle` `author` `date` `panel_text` |
-| `agenda` | 浅色 | `items[]`（超过 4 项自动分两栏）`title` `kicker` |
-| `section` | 品牌色 | `number` `title` `subtitle` |
-| `bullets` | 浅色（`dark: true` 为深色） | `title` `kicker` `bullets[]`（字符串，或 `{title, text}`）`note: {kicker, text}` |
-| `cards` | 浅色 | `title` `kicker` `cards[]: {label, title, text}`（2–4 张） |
-| `chart` | 浅色 | 见下方图表字段，另有 `takeaway: {value, label, text}` |
-| `table` | 浅色 | `columns[]` `rows[][]` `numeric[]`（右对齐的列序号）`source` |
-| `stat` | 深色（`dark: false` 为浅色） | `value` `label` `kicker` `text` |
-| `quote` | 浅色 | `quote` `by` |
-| `closing` | 深色 | `title` `subtitle` `contacts[]` |
+| `cover` | 墨黑 + 拼块方块（右上角） | `title` `kicker` `subtitle` `author` `date` `panel_text` |
+| `agenda` | 白 | `items[]`（超过 4 项自动分两栏）`title` `kicker` |
+| `section` | 米白 + 阶梯方块（右下角） | `number` `title` `subtitle` |
+| `bullets` | 白（`dark: true` 为墨黑） | `title` `kicker` `bullets[]`（字符串，或 `{title, text}`）`note: {kicker, text}` |
+| `cards` | 白 | `title` `kicker` `cards[]: {label, title, text}`（2–4 张） |
+| `chart` | 白 | 见下方图表字段，另有 `takeaway: {value, label, text}` |
+| `table` | 白 | `columns[]` `rows[][]` `numeric[]`（右对齐的列序号）`source` |
+| `stat` | 墨黑（`dark: false` 为白） | `value` `label` `kicker` `text` |
+| `quote` | 白 | `quote` `by` |
+| `closing` | 墨黑 + 对角方块（右上角） | `title` `subtitle` `contacts[]` |
 
 ## 图表（shadcn/ui Chart）
 
@@ -48,7 +48,7 @@ Spec 结构：
 | `source` | 数据来源，显示在卡片底部 |
 | `native` | `true` 时 PPT 里改用可编辑的 PowerPoint 原生图表，但不再是 shadcn 样式。原生图表只用 `chart`、`categories`、`series` 和 `highlight` |
 
-大字有固定的位置，写长了会在 PPT 里压住下一行。按显示宽度计算（一个汉字算 2）：图表页 `takeaway.value` 最多 5，大数字页 `value` 最多 9，封面标题最多 2 行、每行约 9 个汉字。数字放大字里，单位写进 `label`，比如 `"value": "+14"`、`"label": "检出率提升的百分点"`。
+大字有固定的位置，写长了会在 PPT 里压住下一行。按显示宽度计算（一个汉字算 2）：图表页 `takeaway.value` 最多 5，大数字页 `value` 最多 9，封面标题最多 2 行、每行约 8 个汉字。大数字页的字号随字数变：5 个字符以内是 200pt，字越多越小。数字放大字里，单位写进 `label`，比如 `"value": "+14"`、`"label": "检出率提升的百分点"`。
 
 `mq.py` 构建前会检查整份 spec：页面类型或字段写错、缺必填字段、表格某行的格数和列数不一致、图表的数值个数和类别数不一致，都会直接报错，并指出是第几页。
 
@@ -56,4 +56,4 @@ Spec 结构：
 
 三种格式里图表的来源：HTML 里是可交互的 shadcn 图表，PDF 里是矢量图，PPT 里是同一张图表的 3 倍清晰度图片。
 
-**字体**：在自己电脑上编辑 PPT，需要安装 `fonts/` 里的字体和 [思源黑体 Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC)。只是给别人看的话，发 PDF 或 HTML 最稳妥。
+**字体**：PPTX 按名字找字体，标题用的是 Inter Display Medium 和 Noto Sans SC Medium。在自己电脑上编辑 PPT，先运行一次 `bash setup.sh`，它会把 `fonts/` 里的字体和思源黑体 Regular、Medium、Bold 装进用户字体目录（macOS 是 `~/Library/Fonts`）。只是给别人看的话，发 PDF 或 HTML 最稳妥。
