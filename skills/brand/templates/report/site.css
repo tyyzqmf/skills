@@ -21,7 +21,7 @@
 }
 .mq-site .menu { flex: 1; }
 .mq-site .pg {
-  display: grid; grid-template-columns: var(--num) 1fr; align-items: baseline;
+  display: grid; grid-template-columns: var(--num) minmax(0, 1fr); align-items: baseline;
   padding: 9px var(--edge); font-size: 15px; line-height: 1.4; color: var(--mq-fg);
 }
 .mq-site .pg .n { font: 400 12px/1 var(--mq-font-mono); color: var(--mq-muted); }
@@ -31,7 +31,7 @@
 .mq-site .subs { display: none; padding: 4px 0 10px; }
 .mq-site .grp.on .subs { display: block; }
 .mq-site .subs a {
-  display: grid; grid-template-columns: var(--num) 1fr; align-items: center;
+  display: grid; grid-template-columns: var(--num) minmax(0, 1fr); align-items: center;
   padding: 6px var(--edge); font-size: 13.5px; line-height: 1.45; color: var(--mq-muted);
 }
 /* the marker sits in the number column, so a section name never moves off its edge */
@@ -42,12 +42,16 @@
 .mq-site .side-foot { margin-top: 24px; padding: 20px var(--edge) 0; border-top: 1px solid var(--mq-border); }
 .mq-site .side-foot a { font-size: 13.5px; color: var(--mq-fg); text-decoration: underline; text-underline-offset: 3px; }
 .mq-site .topbar { display: none; }
+.mq-site .menu-btn:disabled { color: var(--mq-muted); cursor: default; }
+.mq-site .menu-btn:focus-visible, .mq-site .side a:focus-visible, .mq-site .pn a:focus-visible { outline: 2px solid var(--mq-primary); outline-offset: -2px; }
 
 /* ---------------------------------------------------------------- chapters */
 .mq-site main.content { max-width: none; margin: 0 0 0 var(--side); padding: var(--top) 72px 96px; counter-reset: none; }
 .mq-site .pg-body { max-width: 1120px; }
-/* the other chapters keep their width (a chart measures it when it mounts) but take no room and stay unseen */
+/* until every chart has drawn, the other chapters keep their width (a chart measures it when it mounts) but
+   take no room; then site.js gives them the hidden attribute */
 .mq-site .pg-body:not(.on) { height: 0; overflow: hidden; visibility: hidden; }
+.mq-site .pg-body[hidden] { display: none; }
 .mq-site .ph { padding-bottom: 56px; border-bottom: 1px solid var(--mq-border); }
 .mq-site .ph.home { display: grid; grid-template-columns: minmax(0, 1fr) 264px; column-gap: 36px; align-items: start; }
 .mq-site .ph.home > * { grid-column: 1; }
@@ -83,7 +87,7 @@
 .mq-site .dont .crop img { height: 240px; }
 
 /* previous and next chapter */
-.mq-site .pn { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 64px; }
+.mq-site .pn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 64px; }
 .mq-site .pn a { display: block; padding: 20px 24px; border: 1px solid var(--mq-border); color: var(--mq-fg); text-decoration: none; }
 .mq-site .pn a:hover { background: var(--mq-tint); border-bottom-width: 1px; }
 .mq-site .pn .next { text-align: right; }
@@ -93,7 +97,7 @@
 /* ---------------------------------------------------------------- narrow screens: the menu slides in */
 @media (max-width: 960px) {
   .mq-site .topbar {
-    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 16px;
+    position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; align-items: center; gap: 16px;
     padding: 12px var(--edge); background: var(--mq-bg); border-bottom: 1px solid var(--mq-border);
   }
   .mq-site .topbar img { height: 20px; }
@@ -105,7 +109,7 @@
   .mq-site .side .brand { display: none; }
   .mq-site .side .ver { margin-top: 20px; }
   .mq-site.menu-open .side { transform: none; }
-  .mq-site main.content { margin-left: 0; padding: 40px 20px 72px; }
+  .mq-site main.content { margin-left: 0; padding: 97px 20px 72px; }  /* 57 px fixed top bar + 40 */
   .mq-site .ph.home { display: block; }
   .mq-site .hero-art { width: 160px; margin: 0 0 32px auto; }
   .mq-site .sec { grid-template-columns: minmax(0, 1fr); padding: 40px 0; }
@@ -113,5 +117,8 @@
   .mq-site .sec > h2 { margin-bottom: 20px; font-size: 24px; }
   .mq-site .lede { font-size: 18px; }
   .mq-site .pn { grid-template-columns: minmax(0, 1fr); }
+  /* tables wrap inside the column instead of scrolling columns off-screen */
+  .mq-site .sec table { display: table; width: 100%; table-layout: fixed; }
+  .mq-site .sec :is(td, th) { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) { .mq-site .side { transition: none; } }
