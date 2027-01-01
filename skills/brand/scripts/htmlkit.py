@@ -179,6 +179,9 @@ def normalize_chart(spec: dict, where: str = "chart") -> dict:
             bad('"note" and "highlight" point at different values; a chart highlights one thing')
     if "conclusion" in spec and not (isinstance(spec["conclusion"], str) and spec["conclusion"].strip()):
         bad(f'"conclusion" must be one line of text; got {spec["conclusion"]!r}')
+    unit = spec.get("unit")
+    if unit is not None and not (isinstance(unit, str) and not unit.startswith(("万", "亿"))):
+        bad(f'"unit" is the base unit (%, 元, 次); give values as plain numbers and the chart writes 万 and 亿 itself; got {unit!r}')
     card = spec.get("card")
     if card is not None and not (isinstance(card, dict) and set(card) <= {"title", "description"}
                                  and all(isinstance(v, str) for v in card.values())):

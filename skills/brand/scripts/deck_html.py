@@ -135,7 +135,8 @@ def s_chart(c: Ctx, d, i):
     side_html = (f'<div class="side"><div class="stat">{html.escape(str(side["value"]))}</div>'
                  f'<h3 class="heading">{hl(side["label"])}</h3>'
                  + (f'<p class="small">{hl(side["text"])}</p>' if side.get("text") else "") + "</div>") if side else ""
-    return slide("t-chart", c.chrome(i, False) + c.head(d)
+    dark = bool(d.get("dark"))
+    return slide("t-chart" + (" dark" if dark else ""), c.chrome(i, dark) + c.head(d)
                  + f'<div class="abs content"><div class="plot">{chart_slot(d, where=f"slide {i}")}</div>'
                  f'{side_html}</div>')
 

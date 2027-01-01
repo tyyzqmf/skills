@@ -215,6 +215,86 @@ class Charts(unittest.TestCase):
         self.assertNotRegex(css, r"\.(?:[\w-]+\\:)*(?:drop-)?shadow[\w-]*[:{]")
         self.assertNotIn("color-mix", css)
 
+    def test_lines_never_bend_past_the_data(self):
+        # a natural spline overshoots between points; monotone stays inside them
+        self.assertNotIn('type="natural"', (BRAND / "charts" / "src" / "mq-charts.tsx").read_text(encoding="utf-8"))
+
+    @needs_browser
+    def test_functional_charts_short_numbers_mono_axes_and_slice_values(self):
+        import deck_html
+        import report
+        from playwright.sync_api import sync_playwright
+
+        charts = [
+            {"chart": "line", "categories": ["a", "b", "c"], "yAxis": True, "labels": True,
+             "series": [{"name": "x", "values": [50000, 378000, 262000]}, {"name": "y", "values": [1, 2, 3]}]},
+            {"chart": "stacked", "categories": ["a", "b"], "yAxis": True,
+             "series": [{"name": "x", "values": [4103, 1145]}, {"name": "y", "values": [0, 102]}]},
+            {"chart": "bar", "categories": ["a", "b"], "yAxis": True, "series": [{"name": "x", "values": [19000, 800]}]},
+            {"chart": "pie", "categories": ["a", "b", "c", "d"], "series": [{"name": "x", "values": [60, 25, 15, 0.5]}],
+             "center": {"value": "38", "label": "项"}},
+        ]
+        src = "---\ntitle: t\n---\n\n" + "".join(
+            f"```chart\n{json.dumps({**c, 'card': {'title': f'图{i}的结论'}})}\n```\n\n" for i, c in enumerate(charts))
+        # the same pie on a slide beside a takeaway, where the ring is drawn small
+        slide = {"type": "chart", "title": "墨黑页上的环形图", "dark": True, **charts[3],
+                 "takeaway": {"value": "38", "label": "项"}}
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "c.md").write_text(src, encoding="utf-8")
+            report.build(Path(td) / "c.md", Path(td) / "c", {"html"})
+            deck_html.build({"slides": [slide]}, Path(td) / "d", {"html"})
+            with sync_playwright() as pw:
+                browser = htmlkit.launch(pw)
+                pg = browser.new_page(viewport={"width": 1280, "height": 800})
+                pg.add_init_script("window.MQ_STATIC = true")
+                got = []
+                for page in ("c.html", "d.html"):
+                    pg.goto((Path(td) / page).as_uri())
+                    pg.wait_for_function("window.MQ_CHARTS_READY === true", timeout=20000)
+                    got += pg.evaluate("""() => [...document.querySelectorAll('[data-mq-chart]')].map(el => {
+                        const svg = el.querySelector('svg.recharts-surface').getBoundingClientRect();
+                        const ticks = [...el.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')];
+                        return {
+                          ticks: ticks.map(t => t.textContent),
+                          clipped: ticks.filter(t => t.getBoundingClientRect().left < svg.left - 0.5).map(t => t.textContent),
+                          labels: [...el.querySelectorAll('.recharts-label-list text')].map(t => t.textContent),
+                          slices: [...el.querySelectorAll('.mq-slice')].map(t => t.textContent),
+                          legend: [...el.querySelectorAll('.recharts-legend-wrapper > div > div')].map(t => t.textContent),
+                          sliceBoxes: [...el.querySelectorAll('.mq-slice')].map(t => { const r = t.getBoundingClientRect();
+                            return [r.left - svg.left, r.top - svg.top, r.right - svg.left, r.bottom - svg.top, svg.width, svg.height]; }),
+                          hole: (() => {  // how far the centre text's corners reach, as a share of the hole's radius
+                            const secs = [...el.querySelectorAll('.recharts-pie-sector')].map(e => e.getBoundingClientRect());
+                            const text = el.querySelector('.recharts-pie text:not(.mq-slice)');
+                            if (!secs.length || !text) return null;
+                            const l = Math.min(...secs.map(r => r.left)), r = Math.max(...secs.map(r => r.right));
+                            const t = Math.min(...secs.map(r => r.top)), b = Math.max(...secs.map(r => r.bottom));
+                            const cx = (l + r) / 2, cy = (t + b) / 2, inner = (r - l) / 2 * 52 / 74;
+                            const box = text.getBoundingClientRect();
+                            return Math.max(...[[box.left, box.top], [box.right, box.top], [box.left, box.bottom], [box.right, box.bottom]]
+                              .map(([x, y]) => Math.hypot(x - cx, y - cy))) / inner; })(),
+                          mono: [...el.querySelectorAll('.recharts-cartesian-axis-tick-value, .recharts-legend-wrapper, .mq-slice')]
+                            .map(t => getComputedStyle(t).fontFamily.split(',')[0].replace(/["']/g, '')),
+                        }; })""")
+                browser.close()
+        line, stacked, axis, pie, slide_pie = got
+        self.assertEqual(line["ticks"], ["0", "10万", "20万", "30万", "40万"])
+        self.assertEqual(stacked["ticks"], ["0", "2000", "4000", "6000"])
+        self.assertEqual(line["labels"], ["5万", "37.8万", "26.2万"])  # value labels are short too
+        self.assertEqual(axis["ticks"], ["0", "0.5万", "1万", "1.5万", "2万"])  # one unit for the whole axis
+        self.assertEqual(pie["slices"], ["60", "25", "15"])  # the slice under 3% has its value in the legend
+        self.assertEqual(pie["legend"], ["a", "b", "c", "d 0.5"])
+        self.assertEqual(slide_pie["slices"], pie["slices"])
+        for p in (pie, slide_pie):
+            self.assertLess(p["hole"], 1)  # the centre number and label sit inside the ring
+            boxes = p["sliceBoxes"]
+            for l, t, r, b, w, h in boxes:  # inside the chart, where nothing clips them
+                self.assertTrue(l >= 0 and t >= 0 and r <= w and b <= h, boxes)
+            for a, b in itertools.combinations(boxes, 2):  # and clear of each other
+                self.assertTrue(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], (a, b))
+        for chart in got:
+            self.assertEqual(chart["clipped"], [])
+            self.assertEqual(set(chart["mono"]), {"JetBrains Mono"})
+
     def test_figures_use_only_the_brand_weights(self):
         import figures
 
@@ -240,6 +320,44 @@ class Deck(unittest.TestCase):
 
         self.assertEqual(set(deck_html.TYPES), set(deck_pptx.TYPES))
         self.assertEqual(set(deck_html.TYPES), set(mq.SLIDE_FIELDS))
+
+    def test_chart_slide_can_sit_on_ink(self):
+        import deck_html
+        import deck_pptx
+        from pptx import Presentation
+
+        d = {"type": "chart", "title": "墨黑页上的图表", "chart": "bar", "dark": True, "native": True,
+             "categories": ["a", "b"], "series": [{"name": "x", "values": [1, 2]}, {"name": "y", "values": [2, 1]}]}
+        mq.check_deck({"slides": [d]})
+        html, _ = deck_html.render_slides({"slides": [d]})
+        self.assertIn('class="slide t-chart dark" data-theme="dark"', html)
+        with tempfile.TemporaryDirectory() as td:
+            prs = Presentation(str(deck_pptx.build({"slides": [d]}, Path(td) / "d.pptx")))
+        chart = next(s.chart for s in prs.slides[0].shapes if s.has_chart)
+        fills = [str(ser.format.fill.fore_color.rgb) for ser in chart.plots[0].series]
+        self.assertEqual(fills, [c.lstrip("#").upper() for c in deck_pptx.C["chart-dark"][:2]])
+
+    def test_native_pie_values_read_on_their_slices(self):
+        import deck_pptx
+        from pptx import Presentation
+
+        for dark in (False, True):
+            d = {"type": "chart", "title": "原生环形图", "chart": "pie", "dark": dark, "native": True, "unit": "%",
+                 "categories": ["a", "b", "c", "d"], "series": [{"name": "x", "values": [40, 30, 20, 10]}]}
+            with tempfile.TemporaryDirectory() as td:
+                prs = Presentation(str(deck_pptx.build({"slides": [d]}, Path(td) / "d.pptx")))
+            plot = next(s.chart for s in prs.slides[0].shapes if s.has_chart).plots[0]
+            self.assertEqual(plot.data_labels.number_format, 'General"%"')
+            for pt in plot.series[0].points:
+                fill, text = ("#" + str(c) for c in (pt.format.fill.fore_color.rgb, pt.data_label.font.color.rgb))
+                self.assertGreaterEqual(brandlib.contrast(fill, text), 3, (dark, fill, text))
+
+    def test_chart_unit_is_the_base_unit(self):
+        for unit in ("万元", "亿次"):
+            with self.assertRaises(SystemExit, msg=unit):
+                htmlkit.normalize_chart({"chart": "bar", "categories": ["a"], "series": [{"name": "x", "values": [1]}],
+                                         "unit": unit})
+        htmlkit.normalize_chart({"chart": "bar", "categories": ["a"], "series": [{"name": "x", "values": [1]}], "unit": "元"})
 
     def test_example_deck_passes_the_check(self):
         spec = json.loads(brandlib.token_placeholders(
