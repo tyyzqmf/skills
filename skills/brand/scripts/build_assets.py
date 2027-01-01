@@ -64,7 +64,6 @@ def _font_faces(rel: str) -> str:
         ("Inter Display", "InterDisplay-Medium.ttf", 500),
         ("Inter", "Inter-Regular.ttf", 400),
         ("Inter", "Inter-Medium.ttf", 500),
-        ("Inter", "Inter-SemiBold.ttf", 600),
         ("Inter", "Inter-Bold.ttf", 700),
         ("JetBrains Mono", "JetBrainsMono-Regular.ttf", 400),
         ("JetBrains Mono", "JetBrainsMono-Medium.ttf", 500),

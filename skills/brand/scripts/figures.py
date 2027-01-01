@@ -69,7 +69,10 @@ def _face(font: str, weight: int) -> str:
         return "JetBrainsMono-" + ("Bold" if weight >= 700 else "Medium" if weight >= 500 else "Regular")
     if font == "display":
         return "InterDisplay-Medium"  # headings have one weight, 500
-    return "Inter-" + {400: "Regular", 500: "Medium", 600: "SemiBold"}.get(weight, "Bold" if weight > 600 else "Regular")
+    faces = {400: "Regular", 500: "Medium", 700: "Bold"}  # the brand's body weights (guidelines.md, 字体)
+    if weight not in faces:
+        raise SystemExit(f"figure: Inter weight {weight}: use 400, 500 or 700")
+    return "Inter-" + faces[weight]
 
 
 def text_width(s: str, size: float, font: str = "body", weight: int = 400) -> float:
@@ -145,7 +148,7 @@ class Figure:
             raise SystemExit(f"figure height {height:g}: use 360 to {W * 2 / 3:g} (540 is 16:9)")
         self.title, self.sub, self.takeaway, self.H = title, sub, takeaway, height
         for s, size, weight, font in ((title, TITLE, 500, "display"), (sub or "", SUB, 400, "body"),
-                                      (takeaway or "", BAND_TEXT, 600, "display")):
+                                      (takeaway or "", BAND_TEXT, 500, "display")):
             if text_width(s, size, font, weight) > W - 2 * EDGE - 40:
                 raise SystemExit(f"figure: {s!r} is longer than one line; shorten it")
         self.panel_top = 104 if sub else 80
@@ -187,7 +190,7 @@ class Figure:
             raise SystemExit("figure: highlight one thing; a second hot= or note() would compete with the first")
 
     def box(self, x, y, w, h, name, desc="", tag=None, hot=False) -> Box:
-        """A diagram box: bold name, a plain description (wrapped to fit), an optional mono tag at the bottom.
+        """A diagram box: a medium-weight name, a plain description (wrapped to fit), an optional mono tag at the bottom.
         hot=True is the one highlight: primary outline, tint fill, ink name."""
         if hot:
             self._hot()
@@ -196,7 +199,7 @@ class Figure:
                           f'stroke="{stroke}" stroke-width="{sw}"/>')
         self.rects.append(((x, y, x + w, y + h), "box"))
         inner = w - 32
-        name_rows = wrap(name, inner, 18, weight=600)
+        name_rows = wrap(name, inner, 18, weight=500)
         rows = wrap(desc, inner, 15) if desc else []
         need = 18 + 18 * 1.3 * len(name_rows) + (6 + 15 * 1.45 * len(rows) if rows else 0) + (30 if tag else 14)
         if need > h + 0.5:
@@ -206,7 +209,7 @@ class Figure:
             raise SystemExit(f"figure: box {name!r}: tag {tag!r} is wider than the box")
         cy = y + 18 + 18 * 0.85
         for r in name_rows:
-            self.text(x + 16, cy, r, 18, nc, 600)
+            self.text(x + 16, cy, r, 18, nc, 500)
             cy += 18 * 1.3
         if rows:
             self.lines(x + 16, cy + 3, rows, 15, None if hot else "muted")
@@ -219,7 +222,7 @@ class Figure:
         self.parts.append(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="10" fill="{ZONE}"/>')
         self.rects.append(((x, y, x + w, y + h), "zone"))
         if label:
-            self.text(x + 2, y - 12, label, 16, None, 600)
+            self.text(x + 2, y - 12, label, 16, None, 500)
         return Box(x, y, w, h)
 
     def group(self, x, y, w, h, label=None) -> Box:
@@ -436,7 +439,7 @@ class Axes:
             if grid:
                 self.f.grid(self.X(v), self.y0, self.X(v), self.y1)
             self.f.text(self.X(v), self.y1 + 24, fmt(v), 15, None if v in strong else "muted",
-                        600 if v in strong else 400, "middle")
+                        700 if v in strong else 400, "middle")
         if label:
             self.f.text((self.x0 + self.x1) / 2, self.y1 + 50, label, 15, "muted", anchor="middle")
 
