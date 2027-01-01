@@ -2,7 +2,7 @@
 
 MingfeiQ 的图表组件：把 [shadcn/ui Chart](https://ui.shadcn.com/charts)（基于 Recharts）打包成一个可以嵌入页面的脚本。`scripts` 生成的 HTML、PDF、PPT 都用它画图表。
 
-- 源码：`src/mq-charts.tsx`（各种图表类型和挂载逻辑）、`src/components/ui/chart.tsx`（shadcn 官方组件，未修改）。
+- 源码：`src/mq-charts.tsx`（各种图表类型和挂载逻辑）、`src/components/ui/chart.tsx`、`card.tsx`（shadcn 官方组件，只把半透明的卡片边框、页脚底色、网格线和提示框边框改成实色，去掉提示框阴影）。
 - 产物：`dist/mq-charts.js` 和 `dist/mq-charts.css`，已提交到仓库，平时生成文档不需要 Node。
 - 颜色：运行时从页面上的 `--mq-*` 变量（`tokens/tokens.css`）读取，所以改品牌色或切换配色变体时，**不用重新打包**。
 

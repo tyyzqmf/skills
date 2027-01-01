@@ -39,6 +39,8 @@
  *   - fills are solid: area charts with one series follow chart-area-default, several follow
  *     chart-area-stacked; radar charts with several series follow chart-radar-lines-only. No gradient,
  *     no opacity below 1 (guidelines.md, 数据可视化)
+ *   - every line is solid too: components/ui draws the card ring, footer, grid and tooltip border in
+ *     solid brand colours instead of shadcn's translucent ones, and the tooltip casts nothing
  *   - several series always get a legend, since PDF and PPT have no tooltip
  *   - in a report (spec.figure is set) the card is a figure (guidelines.md, 配图框架): the card's header
  *     becomes a centred title on a tint canvas, the chart sits on a white panel with the conclusion band,
