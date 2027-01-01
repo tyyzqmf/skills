@@ -15,7 +15,7 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
-from brandlib import BRAND, THEME, css_path
+from brandlib import BRAND, THEME, cjk_fonts, css_path
 
 CHARTS_DIST = BRAND / "charts" / "dist"
 CHART_JS = CHARTS_DIST / "mq-charts.js"
@@ -214,12 +214,13 @@ def page(title: str, body: str, css: list[Path], *, inline: bool, charts: bool, 
             f"<title>{html.escape(strip_hl(title))}</title>"]
     if description:
         head.append(f'<meta name="description" content="{html.escape(strip_hl(description))}">')
+    text = _visible_text(title + body) + (CHART_TEXT if charts else "")
     if inline:
-        text = _visible_text(title + body)
         css_text = "\n".join(inline_css(p, text) for p in sheets)
         head.append(f"<style>{css_text}</style>")
     else:
         head += [f'<link rel="stylesheet" href="{p.as_uri()}">' for p in sheets]
+    head.append(f"<style>{cjk_faces(text)}</style>")  # embedded in the PDF page too: no system font stands in
     if static:
         head.append("<script>window.MQ_STATIC = true</script>")
     head.append(extra_head)
@@ -267,6 +268,22 @@ def inline_css(path: Path, text_for_subset: str, _seen: set | None = None) -> st
     return _URL.sub(repl, css).replace("format('truetype')", "format('woff2')")  # the subsets are WOFF2
 
 
+CHART_TEXT = "来源：图表无法绘制"  # what the chart bundle writes itself (charts/src/mq-charts.tsx)
+_CJK = re.compile(r"[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]")
+
+
+def cjk_faces(text: str) -> str:
+    """@font-face rules embedding 思源黑体 (Noto Sans SC) Regular, Medium and Bold, subset to the CJK in `text`.
+
+    Chinese then draws in the brand face on any reader's machine, and in the PDF whatever the build
+    machine has installed or aliased under that name: a page's own @font-face wins over system fonts."""
+    chars = "".join(sorted(set(_CJK.findall(text))))
+    if not chars:
+        return ""
+    return "".join(f"@font-face {{ font-family: 'Noto Sans SC'; src: url(data:font/woff2;base64,{_subset_font(f, chars, exact=True)}) "
+                   f"format('woff2'); font-weight: {w}; font-style: normal; font-display: block; }}" for f, w in cjk_fonts())
+
+
 def _subset_font(f: Path, text: str, *, exact: bool = False) -> str:
     """WOFF2 subset of a font for `text`. A page keeps every feature and a spare Latin set, since its
     scripts can change text; `exact` (a figure's fixed labels) keeps only those glyphs and the default
@@ -309,7 +326,7 @@ def svg_with_fonts(f: Path) -> str:
 
     An SVG drawn through <img> can't see the page's @font-face rules, so its text would fall back to
     whatever fonts the reader's (or the PDF builder's) system has. Every face of each brand family the
-    SVG names is embedded, subset to the SVG's text. CJK text uses system fonts, as it does on the page.
+    SVG names is embedded, subset to the SVG's text, and so is Noto Sans SC when the text has Chinese.
     """
     svg = re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8"), flags=re.S)
     root = re.search(r"""<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>""", svg)
@@ -325,7 +342,9 @@ def svg_with_fonts(f: Path) -> str:
             face = _URL.sub(lambda m: f"url(data:font/woff2;base64,{_subset_font((css.parent / m.group(2)).resolve(), text, exact=True)})",
                             face)
             faces.append(face.replace("format('truetype')", "format('woff2')"))
-    if faces:
+    if re.search(r"(?<![\w-])Noto Sans SC(?![\w-])", named):
+        faces.append(cjk_faces(text))
+    if any(faces):
         svg = f"{svg[:root.end()]}<style>{''.join(faces)}</style>{svg[root.end():]}"
     return f"data:image/svg+xml;base64,{base64.b64encode(svg.encode('utf-8')).decode()}"
 
@@ -435,8 +454,13 @@ class ChartRenderer:
         self._ensure()
         self._n += 1
         out = self._tmp / f"chart-{self._n}.png"
+        spec = normalize_chart(spec, where)
+        faces = cjk_faces(json.dumps(spec, ensure_ascii=False) + CHART_TEXT)  # the host page has no Chinese of its own
         self._page.evaluate(
-            """async ([spec, w, h, dark]) => {
+            """async ([spec, w, h, dark, faces]) => {
+                let css = document.getElementById('mq-cjk');
+                if (!css) { css = document.createElement('style'); css.id = 'mq-cjk'; document.head.appendChild(css); }
+                css.textContent = faces;
                 const st = document.getElementById('stage'); st.replaceChildren();
                 const wrap = document.createElement('div'); if (dark) wrap.dataset.theme = 'dark';
                 const el = document.createElement('div');
@@ -446,8 +470,9 @@ class ChartRenderer:
                 el.style.boxSizing = 'border-box'; el.style.padding = '1px';
                 wrap.appendChild(el); st.appendChild(wrap);
                 await window.MQCharts.mountAll(st);
+                await document.fonts.ready;
             }""",
-            [normalize_chart(spec, where), w_px, h_px, dark],
+            [spec, w_px, h_px, dark, faces],
         )
         _chart_errors(self._page)
         self._page.locator("#stage [data-mq-chart]").screenshot(path=str(out), omit_background=True)

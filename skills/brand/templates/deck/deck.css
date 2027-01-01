@@ -21,7 +21,7 @@ body.mq-deck { margin: 0; background: var(--mq-border); font-family: var(--mq-fo
 .deck { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px; }
 .slide-wrap {
   width: min(100%, 1280px); aspect-ratio: 16 / 9; position: relative; overflow: hidden;
-  border-radius: 6px; box-shadow: 0 1px 2px color-mix(in srgb, var(--mq-fg) 10%, transparent), 0 8px 24px color-mix(in srgb, var(--mq-fg) 10%, transparent);
+  border-radius: 6px;
 }
 .slide {
   position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden;
@@ -33,7 +33,7 @@ body.mq-deck { margin: 0; background: var(--mq-border); font-family: var(--mq-fo
 
 body.present { background: var(--mq-ink); }
 body.present .deck { padding: 0; gap: 0; height: 100vh; overflow-y: auto; scroll-snap-type: y mandatory; }
-body.present .slide-wrap { width: min(100%, calc(100vh * 16 / 9)); flex: none; margin: auto; border-radius: 0; box-shadow: none; scroll-snap-align: center; }
+body.present .slide-wrap { width: min(100%, calc(100vh * 16 / 9)); flex: none; margin: auto; border-radius: 0; scroll-snap-align: center; }
 body.present .deck-hint { display: none; }
 .deck-hint { font: 400 14px/1.4 var(--mq-font-body); color: var(--mq-fg); padding-top: 8px; }
 
@@ -42,7 +42,7 @@ body.present .deck-hint { display: none; }
   body.mq-deck { background: none; }
   .deck { padding: 0; gap: 0; display: block; }
   .deck-hint { display: none; }
-  .slide-wrap { width: 1280px; height: 720px; border-radius: 0; box-shadow: none; break-after: page; }
+  .slide-wrap { width: 1280px; height: 720px; border-radius: 0; break-after: page; }
   .slide-wrap:last-of-type { break-after: auto; }
   .slide { transform: none; }
 }
@@ -50,7 +50,7 @@ body.present .deck-hint { display: none; }
 /* ---------------------------------------------------------------- focus and press */
 :focus-visible { outline: 2px solid var(--mq-fg); outline-offset: 3px; transition: none; }
 a { color: inherit; }
-a:active { opacity: .72; }
+a:active { color: var(--mq-muted); }
 
 /* ---------------------------------------------------------------- type */
 /* text is ink or white only: [[...]] marks no longer change colour */
@@ -62,7 +62,7 @@ a:active { opacity: .72; }
 .mono { font-family: var(--mq-font-mono); }
 .display { font: 500 80px/1.05 var(--mq-font-display); letter-spacing: -.015em; margin: 0; }
 .title { font: 500 48px/1.1 var(--mq-font-display); letter-spacing: -.015em; margin: 0; }
-.heading { font: 500 32px/1.25 var(--mq-font-display); letter-spacing: -.01em; margin: 0; }
+.heading { font: 500 32px/1.25 var(--mq-font-display); letter-spacing: -.015em; margin: 0; }
 .body { font-size: 24px; line-height: 1.5; }
 .small { font-size: 18.5px; line-height: 1.55; }
 .caption { font-size: 16px; line-height: 1.4; color: var(--mq-muted); }

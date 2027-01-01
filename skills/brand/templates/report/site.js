@@ -34,6 +34,11 @@
   }
 
   window.addEventListener('hashchange', show);
+  // a link to where the reader already is changes no hash: it still closes the menu and goes there
+  document.querySelector('.side').addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a && a.hash === location.hash) { e.preventDefault(); show(); }
+  });
   button.addEventListener('click', () => button.setAttribute('aria-expanded', body.classList.toggle('menu-open')));
   show();
   // the browser jumps to the fragment once the page has loaded: put the chapter back at its top (or the section)

@@ -354,7 +354,7 @@ def site_page(meta: dict, body: str, charts: bool, pdf: str | None) -> str:
         subs = "".join(f'<a href="#{sid}">{_plain_text(h)}</a>' for sid, h, _ in secs)
         menu.append(f'<div class="grp" data-page="{cid}"><a class="pg" href="#{cid}"><span class="n">{k:02d}</span>'
                     f'<span class="t">{_plain_text(head)}</span></a><div class="subs">{subs}</div></div>')
-        art = f'<div class="hero-art">{motif.svg("field", 60, "tr", cls="art")}</div>' if k == 1 else ""
+        art = f'<div class="hero-art">{motif.svg("field", 60, "br", cls="art")}</div>' if k == 1 else ""
         prev_, next_ = (chapters[k - 2] if k > 1 else None), (chapters[k] if k < total else None)
         pn = "".join(
             f'<a class="{cls}" href="#{c[0]}"><small>{label}</small><b>{_plain_text(c[1])}</b></a>' if c else "<span></span>"
@@ -418,6 +418,8 @@ def header_footer(meta: dict) -> tuple[str, str]:
               f'<span style="color:{t["light"]["muted"]};font-family:{tokens["font"]["mono"]["stack"]}">'
               f'<span class="pageNumber"></span>'
               f' / <span class="totalPages"></span></span></div>')
+    # Chromium draws these templates apart from the page and loads no web font in them: their Chinese is the
+    # installed Noto Sans SC (setup.sh), by name
     return header, footer
 
 

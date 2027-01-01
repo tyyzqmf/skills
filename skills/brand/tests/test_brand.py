@@ -4,9 +4,11 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 BRAND = Path(__file__).resolve().parents[1]
@@ -438,8 +440,31 @@ class Figures(unittest.TestCase):
         mono = fonts('<svg xmlns="http://www.w3.org/2000/svg"><text font-family="JetBrains Mono">x</text></svg>')
         self.assertIn("font-family: 'JetBrains Mono'", mono)
         self.assertNotIn("'Inter'", mono)
+        cjk = fonts(f'<svg xmlns="http://www.w3.org/2000/svg" font-family="{body}"><text>节点</text></svg>')
+        self.assertEqual(cjk.count("@font-face { font-family: 'Noto Sans SC'"), 3)  # Regular, Medium, Bold
+        self.assertNotIn("font-family: 'Noto Sans SC'", fonts(f'<svg xmlns="http://www.w3.org/2000/svg" font-family="{body}"><text>A</text></svg>'))
         plain = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'
         self.assertEqual(fonts(plain), plain)
+
+    def test_pages_embed_the_chinese_face_instead_of_a_system_font(self):
+        # a system may alias Noto Sans SC onto a build without Medium; the page's own faces win over it
+        import report
+
+        doc = htmlkit.page("标题", "<p>正文</p>", [report.REPORT_CSS], inline=False, charts=False)
+        faces = re.findall(r"@font-face \{ font-family: 'Noto Sans SC'; src: url\(data:font/woff2;base64,[^)]+\) "
+                           r"format\('woff2'\); font-weight: (\d+);", doc)
+        self.assertEqual(faces, ["400", "500", "700"])
+        self.assertEqual(htmlkit.cjk_faces("only latin"), "")
+        charts = htmlkit.page("t", "<p>x</p>", [report.REPORT_CSS], inline=False, charts=True)
+        self.assertIn("font-family: 'Noto Sans SC'", charts)  # the chart bundle writes 来源： itself
+        self.assertIn("'Noto Sans SC'", brandlib.load_tokens()["font"]["mono"]["stack"])  # labels' Chinese is 思源黑体 too
+
+    def test_missing_chinese_face_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as td, unittest.mock.patch.dict(os.environ, {"XDG_DATA_HOME": td}), \
+                unittest.mock.patch.object(sys, "platform", "linux"):
+            with self.assertRaises(SystemExit) as e:
+                brandlib.cjk_fonts()
+            self.assertIn("setup.sh", str(e.exception))
 
     def test_contents_lists_the_numbered_sections(self):
         import report
@@ -588,7 +613,7 @@ class Tokens(unittest.TestCase):
 class Site(unittest.TestCase):
     """web: site, the guidelines' web version (guidelines.md front matter)."""
     SRC = ("---\ntitle: 规范\nkicker: v9\nweb: site\n---\n\n# 甲章\n\n<p class=\"lead\">导语</p>\n\n## 一节\n\n正文\n\n"
-           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n# 乙章\n\n## 三节\n\n正文\n")
+           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n### 宽表\n\n| a | b | c | d |\n|---|---|---|---|\n| 1 | 2 | 3 | 4 |\n\n# 乙章\n\n## 三节\n\n正文\n")
 
     def test_chapters_become_pages_and_sections_menu_links(self):
         import report
@@ -602,6 +627,11 @@ class Site(unittest.TestCase):
             self.assertIn(f'<section class="sec" id="{sid}">', out)
             self.assertIn(f'<a href="#{sid}">', out)
         self.assertIn('<p class="lede">导语</p>', out)
+        # the first screen is the cover: the field points to the bottom-right corner, diagonal to the logo
+        import motif
+
+        self.assertEqual(out.count('<div class="hero-art">'), 1)
+        self.assertIn(f'<div class="hero-art">{motif.svg("field", 60, "br", cls="art")}</div>', out)
         self.assertIn('<a href="g.pdf">下载 PDF</a>', out)
         self.assertNotIn("下载 PDF", report.web_page(meta, body, "light", charts))
 
@@ -638,6 +668,18 @@ class Site(unittest.TestCase):
                     const r = document.createRange(); r.selectNodeContents(e);
                     return Math.round((e.tagName === 'IMG' ? e : r).getBoundingClientRect().left); })""")
                 self.assertEqual(len(set(edges)), 2, edges)
+                pg.evaluate("location.hash = '#c1-2'")
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
+                box = pg.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                    return {art: r('#c1 .hero-art'), head: r('#c1 .ph'), sec: r('#c1-2'), table: r('#c1-2 table'), h3: r('#c1-2 h3')}; }""")
+                # the cover's blocks sit in its bottom-right corner, on the rule under it
+                self.assertAlmostEqual(box["art"]["right"], box["head"]["right"], delta=1)
+                self.assertAlmostEqual(box["art"]["bottom"], box["head"]["bottom"] - 1, delta=1)
+                # a table of four columns and its ### heading run across the section, not in its right column
+                self.assertAlmostEqual(box["table"]["left"], box["sec"]["left"], delta=1)
+                self.assertAlmostEqual(box["h3"]["left"], box["sec"]["left"], delta=1)
+                pg.evaluate("location.hash = '#c2-1'")
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c2'", timeout=3000)
                 pg.set_viewport_size({"width": 390, "height": 800})
                 pg.click(".menu-btn")
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "true")
@@ -645,6 +687,9 @@ class Site(unittest.TestCase):
                 pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
                 self.assertEqual(pg.evaluate("[...document.querySelectorAll('.pg-body')].map(p => p.hidden)"), [False, True])
+                pg.click(".menu-btn")
+                pg.click('.pg[href="#c1"]')  # the chapter being read: no hash change, the menu still closes
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
                 self.assertEqual(errors, [])
                 browser.close()
 
