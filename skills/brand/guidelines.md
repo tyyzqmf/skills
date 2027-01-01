@@ -60,10 +60,10 @@ web: site
 - **和方块分占对角**：方块在右上角，标志放左下角；方块在右下角，标志放左上角。
 
 <div class="dont">
-<div class="stretch"><img src="logo/logo.svg" alt="拉伸后的标志"><span>✕ 拉伸变形</span></div>
-<div class="rotate"><img src="logo/logo.svg" alt="旋转后的标志"><span>✕ 旋转</span></div>
-<div class="low"><img src="logo/logo.svg" alt="低对比背景上的标志"><span>✕ 低对比背景</span></div>
-<div class="shadow"><img src="logo/logo.svg" alt="加了阴影的标志"><span>✕ 加阴影特效</span></div>
+<div class="stretch"><img src="logo/logo.svg" alt="拉伸后的标志"><span>× 拉伸变形</span></div>
+<div class="rotate"><img src="logo/logo.svg" alt="旋转后的标志"><span>× 旋转</span></div>
+<div class="low"><img src="logo/logo.svg" alt="低对比背景上的标志"><span>× 低对比背景</span></div>
+<div class="shadow"><img src="logo/logo.svg" alt="加了阴影的标志"><span>× 加阴影特效</span></div>
 </div>
 
 # 色彩
@@ -201,7 +201,7 @@ web: site
 
 # 方块与版式
 
-<p class="lead">方块是 MingfeiQ 的招牌图形。8 个方块都从标志的 45° 切角变出来，按 5 种固定版式摆放，每份材料里都长一样，看多了就认得出。方块由 `scripts/motif.py` 画，PPTX、HTML 和 PDF 共用一份几何，不需要手画。</p>
+<p class="lead">方块是 MingfeiQ 的招牌图形。8 个方块都从标志的 45° 切角变出来，按 5 种固定版式摆放，每份材料里都长一样，看多了就认得出。方块由 <code>scripts/motif.py</code> 画，PPTX、HTML 和 PDF 共用一份几何，不需要手画。</p>
 
 ## 8 个方块
 
@@ -259,10 +259,10 @@ web: site
 ## 要和不要
 
 <div class="dont blocks">
-<div class="rotate bg-light"><img src="logo/blocks/diagonal.svg" alt="旋转后的方块"><span>✕ 旋转</span></div>
-<div class="crop bg-light"><img src="logo/blocks/field.svg" alt="裁掉一半的方块"><span>✕ 裁切或放大出界</span></div>
-<div class="bg-brand"><img src="logo/blocks/step.svg" alt="放在品牌色底上的方块"><span>✕ 放在品牌色底上</span></div>
-<div class="fade bg-light"><img src="logo/blocks/step.svg" alt="半透明的方块"><span>✕ 加透明度</span></div>
+<div class="rotate bg-light"><img src="logo/blocks/diagonal.svg" alt="旋转后的方块"><span>× 旋转</span></div>
+<div class="crop bg-light"><img src="logo/blocks/field.svg" alt="裁掉一半的方块"><span>× 裁切或放大出界</span></div>
+<div class="bg-brand"><img src="logo/blocks/step.svg" alt="放在品牌色底上的方块"><span>× 放在品牌色底上</span></div>
+<div class="fade bg-light"><img src="logo/blocks/step.svg" alt="半透明的方块"><span>× 加透明度</span></div>
 </div>
 
 - 不要：旋转、拉伸、裁切方块，或让图形离开方块。
@@ -462,7 +462,7 @@ SVG 里的字写品牌字体的名字；PNG 由 Chromium 画出，字体嵌在�
 | 文字卡片 | 并列比较两三种做法，或给一个要点 | 表格或提示框 | 并列比较用表格，单个要点用引用块写成提示框。 |
 | 文本高亮 | 标出一段文字里的哪些词有特别含义 | `Figure` | 只用主色色阶 100、200、300 三档底色，图注写清每档的含义。 |
 
-![来源：copy_lint 对一份周报的输出](templates/figures/transcript.svg)
+![来源：copy_lint 对 example-report.md 的输出](templates/figures/transcript.svg)
 
 ### 图像
 
@@ -514,7 +514,7 @@ SVG 里的字写品牌字体的名字；PNG 由 Chromium 画出，字体嵌在�
 
 # 文案
 
-文案要让读者一眼看出这份文档讲的是什么，凭什么可信。下面这些规则来自 taste-skill 的文案规范，`mq.py` 构建前会用 `copy_lint.py` 检查一遍，出现 FAIL 就停止构建。
+<p class="lead">文案要让读者一眼看出这份文档讲的是什么，凭什么可信。下面这些规则来自 taste-skill 的文案规范，<code>mq.py</code> 构建前会用 <code>copy_lint.py</code> 检查一遍，出现 FAIL 就停止构建。</p>
 
 ## 写法
 
@@ -541,7 +541,9 @@ SVG 里的字写品牌字体的名字；PNG 由 Chromium 画出，字体嵌在�
 
 # 工具与文件
 
-颜色、字体和 PPT 字号都定义在 `tokens/tokens.json`；`tokens.css`、标志、示例和配色变体由脚本从它生成。本规范里的色值和对比度也从这里读取。`templates/` 下的 HTML 和 PDF 样式表是手写的，改字号或版式时要同步修改。
+<p class="lead">颜色、字体和 PPT 字号都定义在 <code>tokens/tokens.json</code>；<code>tokens.css</code>、标志、示例和配色变体由脚本从它生成。本规范里的色值和对比度也从这里读取。<code>templates/</code> 下的 HTML 和 PDF 样式表是手写的，改字号或版式时要同步修改。</p>
+
+## 一份内容，三种格式
 
 每份内容只写一次：演示稿输出 **PPT、HTML、PDF**，报告输出 **HTML 和 PDF**（需要 PPT 时另写一份演示稿）。
 
@@ -555,6 +557,8 @@ SVG 里的字写品牌字体的名字；PNG 由 Chromium 画出，字体嵌在�
 | 网页组件 | 引用 `tokens/tokens.css`，使用 `--mq-*` 变量 | |
 | 头像 / 图标 | `logo/png/` 下的 PNG | |
 
-HTML 是单个文件，CSS、JS、标志和西文字体都内嵌在里面，可以直接发给别人。
+HTML 是单个文件，CSS、JS、标志和字体都内嵌在里面，中文的思源黑体也按用到的字嵌进去，可以直接发给别人。
 
-字体文件在 `fonts/`（西文）。运行一次 `bash setup.sh`，它会把这些字体和思源黑体 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 的 Regular、Medium、Bold 装进用户字体目录。`fonts/` 里的 Space Grotesk Bold 只用来生成字标，不排文字。
+## 字体文件
+
+字体文件在 `fonts/`（西文）。运行一次 `bash setup.sh`，它会把这些字体和思源黑体 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 的 Regular、Medium、Bold 装进用户字体目录。构建网页和 PDF 时，思源黑体从这个目录读取，没装会停止构建。`fonts/` 里的 Space Grotesk Bold 只用来生成字标，不排文字。
