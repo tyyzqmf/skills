@@ -65,14 +65,15 @@ def _advances(face: str):
 
 
 def _face(font: str, weight: int) -> str:
-    if font == "mono":
-        return "JetBrainsMono-" + ("Bold" if weight >= 700 else "Medium" if weight >= 500 else "Regular")
+    # the brand's weights (guidelines.md, 字体): headings 500 only, body and mono 400, 500 and 700
     if font == "display":
-        return "InterDisplay-Medium"  # headings have one weight, 500
-    faces = {400: "Regular", 500: "Medium", 700: "Bold"}  # the brand's body weights (guidelines.md, 字体)
+        if weight != 500:
+            raise SystemExit(f"figure: Inter Display weight {weight}: headings have one weight, 500")
+        return "InterDisplay-Medium"
+    faces = {400: "Regular", 500: "Medium", 700: "Bold"}
     if weight not in faces:
-        raise SystemExit(f"figure: Inter weight {weight}: use 400, 500 or 700")
-    return "Inter-" + faces[weight]
+        raise SystemExit(f"figure: {font} weight {weight}: use 400, 500 or 700")
+    return ("JetBrainsMono-" if font == "mono" else "Inter-") + faces[weight]
 
 
 def text_width(s: str, size: float, font: str = "body", weight: int = 400) -> float:

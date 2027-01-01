@@ -210,15 +210,19 @@ class Charts(unittest.TestCase):
             self.assertEqual(re.findall(r"[\w-]+/\d+\b", src), [], f)
             self.assertNotIn("shadow", src, f)
         css = (BRAND / "charts" / "dist" / "mq-charts.css").read_text(encoding="utf-8")
-        self.assertNotRegex(css, r"\.shadow[\w-]*\{")  # no shadow utility: a bare word in src/ generates one
+        # no shadow utility, with or without a variant (a bare word in src/ generates one), and no
+        # translucent colour: Tailwind compiles every /NN and arbitrary alpha to color-mix
+        self.assertNotRegex(css, r"\.(?:[\w-]+\\:)*(?:drop-)?shadow[\w-]*[:{]")
+        self.assertNotIn("color-mix", css)
 
     def test_figures_use_only_the_brand_weights(self):
         import figures
 
         for w in (400, 500, 700):
             figures.text_width("MingfeiQ", 16, weight=w)
-        with self.assertRaises(SystemExit):
-            figures.text_width("MingfeiQ", 16, weight=600)
+        for font, w in (("body", 600), ("mono", 600), ("display", 400)):
+            with self.assertRaises(SystemExit, msg=(font, w)):
+                figures.text_width("MingfeiQ", 16, font, w)
         for svg in (BRAND / "templates" / "figures").glob("*.svg"):
             self.assertEqual(set(re.findall(r'font-weight="(\d+)"', svg.read_text(encoding="utf-8"))) - {"400", "500", "700"},
                              set(), svg.name)
