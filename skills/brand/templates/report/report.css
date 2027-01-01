@@ -61,7 +61,7 @@ main h1 {
 }
 main > h1:first-child { break-before: auto; }
 main h1::before {
-  content: counter(h1, decimal-leading-zero) "\3000";  /* the section number sits inline, at the head's own size */
+  content: counter(h1, decimal-leading-zero); margin-right: 1em;  /* the section number sits inline, at the head's own size */
   font-family: var(--mq-font-mono); font-weight: 400; letter-spacing: 0; color: var(--mq-muted);
 }
 main h2 { font-size: 14pt; line-height: 1.4; margin: 8mm 0 3mm; }
@@ -180,7 +180,7 @@ figcaption, .caption { font-size: 8pt; color: var(--mq-muted); margin-top: 2mm; 
   .mq-web .web-header {
     display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;
     padding: 14px max(24px, calc(50vw - 440px)); background: var(--mq-surface);
-    backdrop-filter: blur(10px); border-bottom: 1px solid var(--mq-border);
+    border-bottom: 1px solid var(--mq-border);
     font-size: 13px; color: var(--mq-muted);
   }
   .mq-web .web-header img { height: 22px; }

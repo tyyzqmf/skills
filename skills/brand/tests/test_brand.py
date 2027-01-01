@@ -455,6 +455,8 @@ class Figures(unittest.TestCase):
                            r"format\('woff2'\); font-weight: (\d+);", doc)
         self.assertEqual(faces, ["400", "500", "700"])
         self.assertEqual(htmlkit.cjk_faces("only latin"), "")
+        charts = htmlkit.page("t", "<p>x</p>", [report.REPORT_CSS], inline=False, charts=True)
+        self.assertIn("font-family: 'Noto Sans SC'", charts)  # the chart bundle writes 来源： itself
         self.assertIn("'Noto Sans SC'", brandlib.load_tokens()["font"]["mono"]["stack"])  # labels' Chinese is 思源黑体 too
 
     def test_missing_chinese_face_stops_the_build(self):
@@ -611,7 +613,7 @@ class Tokens(unittest.TestCase):
 class Site(unittest.TestCase):
     """web: site, the guidelines' web version (guidelines.md front matter)."""
     SRC = ("---\ntitle: 规范\nkicker: v9\nweb: site\n---\n\n# 甲章\n\n<p class=\"lead\">导语</p>\n\n## 一节\n\n正文\n\n"
-           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n# 乙章\n\n## 三节\n\n正文\n")
+           "## 二节\n\n<div class=\"swatches\"><div>x</div></div>\n\n### 宽表\n\n| a | b | c | d |\n|---|---|---|---|\n| 1 | 2 | 3 | 4 |\n\n# 乙章\n\n## 三节\n\n正文\n")
 
     def test_chapters_become_pages_and_sections_menu_links(self):
         import report
@@ -666,6 +668,18 @@ class Site(unittest.TestCase):
                     const r = document.createRange(); r.selectNodeContents(e);
                     return Math.round((e.tagName === 'IMG' ? e : r).getBoundingClientRect().left); })""")
                 self.assertEqual(len(set(edges)), 2, edges)
+                pg.evaluate("location.hash = '#c1-2'")
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
+                box = pg.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                    return {art: r('#c1 .hero-art'), head: r('#c1 .ph'), sec: r('#c1-2'), table: r('#c1-2 table'), h3: r('#c1-2 h3')}; }""")
+                # the cover's blocks sit in its bottom-right corner, on the rule under it
+                self.assertAlmostEqual(box["art"]["right"], box["head"]["right"], delta=1)
+                self.assertAlmostEqual(box["art"]["bottom"], box["head"]["bottom"] - 1, delta=1)
+                # a table of four columns and its ### heading run across the section, not in its right column
+                self.assertAlmostEqual(box["table"]["left"], box["sec"]["left"], delta=1)
+                self.assertAlmostEqual(box["h3"]["left"], box["sec"]["left"], delta=1)
+                pg.evaluate("location.hash = '#c2-1'")
+                pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c2'", timeout=3000)
                 pg.set_viewport_size({"width": 390, "height": 800})
                 pg.click(".menu-btn")
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "true")
@@ -673,6 +687,9 @@ class Site(unittest.TestCase):
                 pg.wait_for_function("document.querySelector('.pg-body.on').id === 'c1'", timeout=3000)
                 self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
                 self.assertEqual(pg.evaluate("[...document.querySelectorAll('.pg-body')].map(p => p.hidden)"), [False, True])
+                pg.click(".menu-btn")
+                pg.click('.pg[href="#c1"]')  # the chapter being read: no hash change, the menu still closes
+                self.assertEqual(pg.get_attribute(".menu-btn", "aria-expanded"), "false")
                 self.assertEqual(errors, [])
                 browser.close()
 

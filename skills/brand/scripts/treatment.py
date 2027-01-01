@@ -158,7 +158,7 @@ def _logo(x: float, y: float, h: float) -> str:
 def _text(x, y, s, size, fill) -> str:
     fam = "'Inter Display', 'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif"
     return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{html.escape(fam)}" font-size="{size:g}" font-weight="500" '
-            f'fill="{fill}" letter-spacing="{-0.01 * size:.2f}">{html.escape(s)}</text>')
+            f'fill="{fill}" letter-spacing="{-0.015 * size:.2f}">{html.escape(s)}</text>')
 
 
 def art(kind: str, size: str = "wide", obj: str | None = None, text: str | None = None) -> str:

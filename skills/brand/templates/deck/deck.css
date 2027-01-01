@@ -21,7 +21,7 @@ body.mq-deck { margin: 0; background: var(--mq-border); font-family: var(--mq-fo
 .deck { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px; }
 .slide-wrap {
   width: min(100%, 1280px); aspect-ratio: 16 / 9; position: relative; overflow: hidden;
-  border-radius: 6px; outline: 1px solid var(--mq-border);
+  border-radius: 6px;
 }
 .slide {
   position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden;
@@ -33,7 +33,7 @@ body.mq-deck { margin: 0; background: var(--mq-border); font-family: var(--mq-fo
 
 body.present { background: var(--mq-ink); }
 body.present .deck { padding: 0; gap: 0; height: 100vh; overflow-y: auto; scroll-snap-type: y mandatory; }
-body.present .slide-wrap { width: min(100%, calc(100vh * 16 / 9)); flex: none; margin: auto; border-radius: 0; outline: 0; scroll-snap-align: center; }
+body.present .slide-wrap { width: min(100%, calc(100vh * 16 / 9)); flex: none; margin: auto; border-radius: 0; scroll-snap-align: center; }
 body.present .deck-hint { display: none; }
 .deck-hint { font: 400 14px/1.4 var(--mq-font-body); color: var(--mq-fg); padding-top: 8px; }
 
@@ -42,7 +42,7 @@ body.present .deck-hint { display: none; }
   body.mq-deck { background: none; }
   .deck { padding: 0; gap: 0; display: block; }
   .deck-hint { display: none; }
-  .slide-wrap { width: 1280px; height: 720px; border-radius: 0; outline: 0; break-after: page; }
+  .slide-wrap { width: 1280px; height: 720px; border-radius: 0; break-after: page; }
   .slide-wrap:last-of-type { break-after: auto; }
   .slide { transform: none; }
 }

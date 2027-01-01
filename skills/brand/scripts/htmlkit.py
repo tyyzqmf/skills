@@ -214,7 +214,7 @@ def page(title: str, body: str, css: list[Path], *, inline: bool, charts: bool, 
             f"<title>{html.escape(strip_hl(title))}</title>"]
     if description:
         head.append(f'<meta name="description" content="{html.escape(strip_hl(description))}">')
-    text = _visible_text(title + body)
+    text = _visible_text(title + body) + (CHART_TEXT if charts else "")
     if inline:
         css_text = "\n".join(inline_css(p, text) for p in sheets)
         head.append(f"<style>{css_text}</style>")
@@ -268,6 +268,7 @@ def inline_css(path: Path, text_for_subset: str, _seen: set | None = None) -> st
     return _URL.sub(repl, css).replace("format('truetype')", "format('woff2')")  # the subsets are WOFF2
 
 
+CHART_TEXT = "来源：图表无法绘制"  # what the chart bundle writes itself (charts/src/mq-charts.tsx)
 _CJK = re.compile(r"[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]")
 
 
@@ -276,10 +277,9 @@ def cjk_faces(text: str) -> str:
 
     Chinese then draws in the brand face on any reader's machine, and in the PDF whatever the build
     machine has installed or aliased under that name: a page's own @font-face wins over system fonts."""
-    chars = set(_CJK.findall(text))
+    chars = "".join(sorted(set(_CJK.findall(text))))
     if not chars:
         return ""
-    chars = "".join(sorted(chars | {"\u3000"}))  # report.css puts an ideographic space after each chapter number
     return "".join(f"@font-face {{ font-family: 'Noto Sans SC'; src: url(data:font/woff2;base64,{_subset_font(f, chars, exact=True)}) "
                    f"format('woff2'); font-weight: {w}; font-style: normal; font-display: block; }}" for f, w in cjk_fonts())
 
@@ -454,8 +454,13 @@ class ChartRenderer:
         self._ensure()
         self._n += 1
         out = self._tmp / f"chart-{self._n}.png"
+        spec = normalize_chart(spec, where)
+        faces = cjk_faces(json.dumps(spec, ensure_ascii=False) + CHART_TEXT)  # the host page has no Chinese of its own
         self._page.evaluate(
-            """async ([spec, w, h, dark]) => {
+            """async ([spec, w, h, dark, faces]) => {
+                let css = document.getElementById('mq-cjk');
+                if (!css) { css = document.createElement('style'); css.id = 'mq-cjk'; document.head.appendChild(css); }
+                css.textContent = faces;
                 const st = document.getElementById('stage'); st.replaceChildren();
                 const wrap = document.createElement('div'); if (dark) wrap.dataset.theme = 'dark';
                 const el = document.createElement('div');
@@ -465,8 +470,9 @@ class ChartRenderer:
                 el.style.boxSizing = 'border-box'; el.style.padding = '1px';
                 wrap.appendChild(el); st.appendChild(wrap);
                 await window.MQCharts.mountAll(st);
+                await document.fonts.ready;
             }""",
-            [normalize_chart(spec, where), w_px, h_px, dark],
+            [spec, w_px, h_px, dark, faces],
         )
         _chart_errors(self._page)
         self._page.locator("#stage [data-mq-chart]").screenshot(path=str(out), omit_background=True)

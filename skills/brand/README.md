@@ -117,4 +117,4 @@ MQ_THEME=ochre $PY scripts/mq.py deck deck.json -o out/deck
 
 - 西文：安装 `fonts/` 下全部 TTF。
 - 中文：思源黑体 Noto Sans SC，`setup.sh` 会装好（Adobe 版名为 Source Han Sans SC，效果相同）。
-- 所有字体均为 SIL Open Font License，可免费商用，也可以嵌入文档。HTML 和 PDF 输出都内嵌用到的字的子集，中文也是，没装字体的电脑上看起来一样；没装思源黑体时构建会停止。
+- 所有字体均为 SIL Open Font License，可免费商用，也可以嵌入文档。HTML 和 PDF 输出都内嵌用到的字的子集，中文也是，没装字体的电脑上看起来一样；没装思源黑体时构建会停止。PDF 的页眉页脚由 Chromium 单独绘制，用的是系统里装好的思源黑体。
