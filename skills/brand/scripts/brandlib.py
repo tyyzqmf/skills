@@ -9,6 +9,23 @@ from pathlib import Path
 BRAND = Path(__file__).resolve().parents[1]
 TOKENS_PATH = BRAND / "tokens" / "tokens.json"
 FONTS = BRAND / "fonts"
+# 思源黑体 (Noto Sans SC) is 8 MB a weight, too big to ship: setup.sh downloads it into the user's font folder
+CJK_FACES = (("NotoSansSC-Regular.otf", 400), ("NotoSansSC-Medium.otf", 500), ("NotoSansSC-Bold.otf", 700))
+
+
+def cjk_fonts() -> list[tuple[Path, int]]:
+    """The installed Noto Sans SC files and their weights, from the folder setup.sh puts them in."""
+    import sys
+
+    if sys.platform == "darwin":
+        d = Path.home() / "Library" / "Fonts"
+    else:
+        d = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "fonts" / "mingfeiq"
+    out = [(d / f, w) for f, w in CJK_FACES]
+    for f, _ in out:
+        if not f.exists():
+            raise SystemExit(f"Noto Sans SC is not installed ({f} is missing): run `bash setup.sh` in the brand skill")
+    return out
 
 # Optional colour variant: MQ_THEME=moss merges tokens/themes/moss.json over tokens.json
 # and sends generated files to variants/moss/ instead of the default locations.

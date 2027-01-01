@@ -22,6 +22,8 @@ jobs:
         run: for d in skills/*/; do if [ -f "$d/package-lock.json" ]; then (cd "$d" && npm ci --no-audit --no-fund); fi; done
       - name: Install skill requirements
         run: for f in skills/*/requirements.txt; do pip install -r "$f"; done
+      - name: Install the brand fonts  # HTML and PDF embed Noto Sans SC from the folder setup.sh fills
+        run: bash skills/brand/setup.sh >/dev/null
       - name: Check skills
         run: python scripts/check.py
         env:

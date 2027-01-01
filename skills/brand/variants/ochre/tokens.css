@@ -55,7 +55,7 @@
   --mq-info: #4B6F8F;
   --mq-font-display: 'Inter Display', 'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --mq-font-body: 'Inter', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --mq-font-mono: 'JetBrains Mono', 'Noto Sans Mono CJK SC', ui-monospace, monospace;
+  --mq-font-mono: 'JetBrains Mono', 'Noto Sans SC', ui-monospace, monospace;
   --mq-radius-sm: 3px;
   --mq-radius-md: 6px;
   --mq-radius-lg: 10px;

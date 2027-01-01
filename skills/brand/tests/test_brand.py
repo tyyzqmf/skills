@@ -4,9 +4,11 @@ from __future__ import annotations
 import itertools
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 BRAND = Path(__file__).resolve().parents[1]
@@ -438,8 +440,29 @@ class Figures(unittest.TestCase):
         mono = fonts('<svg xmlns="http://www.w3.org/2000/svg"><text font-family="JetBrains Mono">x</text></svg>')
         self.assertIn("font-family: 'JetBrains Mono'", mono)
         self.assertNotIn("'Inter'", mono)
+        cjk = fonts(f'<svg xmlns="http://www.w3.org/2000/svg" font-family="{body}"><text>节点</text></svg>')
+        self.assertEqual(cjk.count("@font-face { font-family: 'Noto Sans SC'"), 3)  # Regular, Medium, Bold
+        self.assertNotIn("font-family: 'Noto Sans SC'", fonts(f'<svg xmlns="http://www.w3.org/2000/svg" font-family="{body}"><text>A</text></svg>'))
         plain = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'
         self.assertEqual(fonts(plain), plain)
+
+    def test_pages_embed_the_chinese_face_instead_of_a_system_font(self):
+        # a system may alias Noto Sans SC onto a build without Medium; the page's own faces win over it
+        import report
+
+        doc = htmlkit.page("标题", "<p>正文</p>", [report.REPORT_CSS], inline=False, charts=False)
+        faces = re.findall(r"@font-face \{ font-family: 'Noto Sans SC'; src: url\(data:font/woff2;base64,[^)]+\) "
+                           r"format\('woff2'\); font-weight: (\d+);", doc)
+        self.assertEqual(faces, ["400", "500", "700"])
+        self.assertEqual(htmlkit.cjk_faces("only latin"), "")
+        self.assertIn("'Noto Sans SC'", brandlib.load_tokens()["font"]["mono"]["stack"])  # labels' Chinese is 思源黑体 too
+
+    def test_missing_chinese_face_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as td, unittest.mock.patch.dict(os.environ, {"XDG_DATA_HOME": td}), \
+                unittest.mock.patch.object(sys, "platform", "linux"):
+            with self.assertRaises(SystemExit) as e:
+                brandlib.cjk_fonts()
+            self.assertIn("setup.sh", str(e.exception))
 
     def test_contents_lists_the_numbered_sections(self):
         import report
@@ -602,6 +625,11 @@ class Site(unittest.TestCase):
             self.assertIn(f'<section class="sec" id="{sid}">', out)
             self.assertIn(f'<a href="#{sid}">', out)
         self.assertIn('<p class="lede">导语</p>', out)
+        # the first screen is the cover: the field points to the bottom-right corner, diagonal to the logo
+        import motif
+
+        self.assertEqual(out.count('<div class="hero-art">'), 1)
+        self.assertIn(f'<div class="hero-art">{motif.svg("field", 60, "br", cls="art")}</div>', out)
         self.assertIn('<a href="g.pdf">下载 PDF</a>', out)
         self.assertNotIn("下载 PDF", report.web_page(meta, body, "light", charts))
 
