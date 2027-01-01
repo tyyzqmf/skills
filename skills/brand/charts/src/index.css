@@ -14,8 +14,6 @@
 @custom-variant dark (&:is([data-theme="dark"] *));
 
 @theme inline {
-  /* tooltip shadow drawn from the brand ink, not Tailwind's literal black */
-  --shadow-xl: 0 20px 25px -5px color-mix(in srgb, var(--mq-fg) 10%, transparent), 0 8px 10px -6px color-mix(in srgb, var(--mq-fg) 10%, transparent);
   --font-sans: var(--mq-chart-font);
   --font-mono: var(--mq-chart-font-mono);
   --color-chart-6: var(--chart-6);

@@ -202,6 +202,27 @@ class Charts(unittest.TestCase):
         for v in re.findall(r"fillOpacity=\{([^}]*)\}", src):
             self.assertEqual(v, "1")
 
+    def test_chart_lines_are_solid_and_nothing_casts_a_shadow(self):
+        # shadcn draws the card ring, footer, grid and tooltip border translucent, and the tooltip with a shadow
+        ui = BRAND / "charts" / "src" / "components" / "ui"
+        for f in ("card.tsx", "chart.tsx"):
+            src = (ui / f).read_text(encoding="utf-8")
+            self.assertEqual(re.findall(r"[\w-]+/\d+\b", src), [], f)
+            self.assertNotIn("shadow", src, f)
+        css = (BRAND / "charts" / "dist" / "mq-charts.css").read_text(encoding="utf-8")
+        self.assertNotRegex(css, r"\.shadow[\w-]*\{")  # no shadow utility: a bare word in src/ generates one
+
+    def test_figures_use_only_the_brand_weights(self):
+        import figures
+
+        for w in (400, 500, 700):
+            figures.text_width("MingfeiQ", 16, weight=w)
+        with self.assertRaises(SystemExit):
+            figures.text_width("MingfeiQ", 16, weight=600)
+        for svg in (BRAND / "templates" / "figures").glob("*.svg"):
+            self.assertEqual(set(re.findall(r'font-weight="(\d+)"', svg.read_text(encoding="utf-8"))) - {"400", "500", "700"},
+                             set(), svg.name)
+
     def test_script_close_in_spec_cannot_break_the_page(self):
         slot = htmlkit.chart_slot({**self.base, "chart": "bar", "categories": ["</script><b>", "b"]})
         self.assertEqual(slot.count("</script>"), 1)
@@ -431,7 +452,7 @@ class Figures(unittest.TestCase):
 
         body = brandlib.load_tokens()["font"]["body"]["stack"]
         out = fonts(f'<svg xmlns="http://www.w3.org/2000/svg" font-family="{body}"><text font-weight="500">节点 A</text></svg>')
-        self.assertEqual(out.count("@font-face { font-family: 'Inter'"), 4)  # every Inter face; the subsets are tiny
+        self.assertEqual(out.count("@font-face { font-family: 'Inter'"), 3)  # every Inter face (400, 500, 700); the subsets are tiny
         self.assertIn("format('woff2')", out)
         self.assertNotIn("JetBrains Mono", out)
         tricky = fonts('<!-- from <svg> tool --><svg xmlns="http://www.w3.org/2000/svg" aria-label="a > b" '
