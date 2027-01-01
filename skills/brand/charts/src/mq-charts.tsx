@@ -34,12 +34,14 @@
  *   - no tickFormatter slice; horizontal bars size the category axis to the longest label (margin
  *     left 0, not -20), and line/area widen the side margins to half of it and keep the first and
  *     last tick (interval="preserveStartEnd"), so no label is cut
- *   - numbers are short (guidelines.md, 图表色序): past 10 000 they are written in 万 and 亿 with at most
- *     three digits (37.8万), on the axis and on value labels; the tooltip keeps the exact value. The value
- *     axis steps by 1, 2, 2.5 or 5 times a power of ten in at most 4 steps and is as wide as its longest tick
+ *   - numbers are short (guidelines.md, 图表色序): past 10 000 they are written in 万, 亿 and 万亿 with 3
+ *     significant digits (37.8万), on value labels and on the axis, which uses one unit for every tick; the
+ *     tooltip keeps the exact value. The value axis steps by 1, 2, 2.5 or 5 times a power of ten in at most
+ *     4 steps and is as wide as its longest tick
  *   - axis ticks, legends and value labels are set in the mono face, as AWS-style functional charts are
  *   - lines and areas are "monotone", never "natural": a natural spline bends past the data between points
- *   - pie slices carry their value on a leader line, since PDF and PPT have no tooltip
+ *   - pie slices carry their value on a leader line, since PDF and PPT have no tooltip; a slice under 3% puts
+ *     it in its legend entry instead
  *   - label and centre-text sizes follow the card's font size instead of fixed px
  *   - the plot fills the card instead of a fixed aspect ratio; pie slice strokes use the card colour
  *   - fills are solid: area charts with one series follow chart-area-default, several follow
@@ -196,26 +198,32 @@ function ChartCard({ spec, children }: { spec: ChartSpec; children: React.ReactN
   )
 }
 
-/** 37.8万, 1.2亿, 4500: at most three digits past ten thousand, the value as given below it. */
-function short(v: number): string {
-  const a = Math.abs(v)
-  if (a < 1e4) return String(v)
-  const [d, u] = a >= 1e8 ? [1e8, "亿"] : [1e4, "万"]
-  const n = v / d
-  return `${Math.abs(n) >= 100 ? Math.round(n) : +n.toPrecision(3)}${u}`
+const UNITS: [number, string][] = [[1e4, "万"], [1e8, "亿"], [1e12, "万亿"]]
+const sig3 = (x: number) => +x.toPrecision(3)
+
+/** The unit for a number: the smallest one that keeps it under 10 000 once rounded to 3 significant digits. */
+function unitFor(v: number): [number, string] {
+  if (Math.abs(v) < 1e4) return [1, ""]
+  return UNITS.find(([d]) => Math.abs(sig3(v / d)) < 1e4) ?? UNITS[UNITS.length - 1]
 }
 
-/** A value axis from 0 (or below, for negatives) in at most 4 steps of 1, 2, 2.5 or 5 times a power of ten. */
+/** 37.8万, 4570万, 1亿, 4500: 3 significant digits past ten thousand; below it the value as given. */
+function short(v: number): string {
+  const [d, u] = unitFor(v)
+  return d === 1 ? String(v) : `${sig3(v / d)}${u}`
+}
+
+/** A value axis from 0 in at most 4 steps of 1, 2, 2.5 or 5 times a power of ten; it spans negatives too. */
 function niceTicks(values: number[]): number[] {
   const lo = Math.min(0, ...values)
   const hi = Math.max(0, ...values)
-  const raw = (hi - lo) / 4 || 1
-  const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw * (1 - 1e-9))!
+  if (hi === lo) return [0, 1]
+  const mag = 10 ** Math.floor(Math.log10((hi - lo) / 4))
+  const steps = [1, 2, 2.5, 5, 10, 20].map((m) => m * mag)
+  // the first step whose rounded-out range still fits in 4 steps
+  const step = steps.find((x) => Math.ceil(hi / x - 1e-9) - Math.floor(lo / x + 1e-9) <= 4)!
   const ticks: number[] = []
-  for (let t = Math.floor(lo / step + 1e-9) * step; t <= Math.ceil(hi / step - 1e-9) * step + step / 2; t += step) {
-    ticks.push(+t.toPrecision(12))
-  }
+  for (let k = Math.floor(lo / step + 1e-9); k <= Math.ceil(hi / step - 1e-9); k++) ticks.push(+(k * step).toPrecision(12))
   return ticks
 }
 
@@ -296,12 +304,19 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
   // a threshold label sits right of the plot (left of nothing); value labels and notes need room past the bar ends
   const thRoom = spec.threshold?.label ? labelWidth([spec.threshold.label], fontPx) + 10 : 0
   const valueRoom = labelWidth(spec.series.flatMap((s) => s.values.map((v) => fmt(v))), fontPx) + 8
-  // the value axis: stacked series add up; the threshold sits inside it
+  // the value axis: stacked series add up, positives above 0 and negatives below as Recharts stacks them;
+  // the threshold sits inside it
   const stackedSum = spec.stacked || (spec.type === "area" && multi)
   const extent = stackedSum
-    ? spec.categories.map((_, i) => spec.series.reduce((n, s) => n + s.values[i], 0))
+    ? spec.categories.flatMap((_, i) => [
+        spec.series.reduce((n, s) => n + Math.max(0, s.values[i]), 0),
+        spec.series.reduce((n, s) => n + Math.min(0, s.values[i]), 0),
+      ])
     : spec.series.flatMap((s) => s.values)
   const ticks = niceTicks(spec.threshold ? [...extent, spec.threshold.value] : extent)
+  // one unit for the whole axis, from its largest tick: 0, 0.5万, 1万, not 0, 5000, 1万
+  const [axisDiv, axisUnit] = unitFor(Math.max(...ticks.map(Math.abs)))
+  const tickFmt = (v: number) => `${axisDiv === 1 || v === 0 ? v : `${sig3(v / axisDiv)}${axisUnit}`}${spec.unit ?? ""}`
   const valueAxis = (
     <YAxis
       hide={!spec.yAxis}
@@ -310,8 +325,8 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
       tickMargin={8}
       domain={[ticks[0], ticks[ticks.length - 1]]}
       ticks={ticks}
-      width={labelWidth(ticks.map(fmt), fontPx) + 18}  // the tick text, the margin, and the 6 px Recharts keeps for a tick line even when it is off
-      tickFormatter={fmt}
+      width={labelWidth(ticks.map(tickFmt), fontPx) + 18}  // the tick text, the margin, and the 6 px Recharts keeps for a tick line even when it is off
+      tickFormatter={tickFmt}
     />
   )
 
@@ -468,13 +483,17 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
     // donut: chart-pie-donut-text; legend: chart-pie-legend
     const s = spec.series[0]
     const pieConfig: ChartConfig = { value: { label: s.name } }
+    // a slice under 3% is too thin for its own leader line (it would sit on its neighbour's): its value goes in the legend
+    const total = s.values.reduce((n, v) => n + v, 0)
+    const thin = (v: number) => total > 0 && v / total < 0.03
     const pieData = spec.categories.map((name, i) => {
-      pieConfig[`c${i}`] = { label: name, color: color(i) }
+      pieConfig[`c${i}`] = { label: thin(s.values[i]) ? `${name} ${fmt(s.values[i])}` : name, color: color(i) }
       return { key: `c${i}`, value: s.values[i], fill: `var(--color-c${i})` }
     })
     const donut = spec.donut ?? true
     // each slice's value on a leader line outside the ring (the chart-pie-label-custom block)
-    const sliceLabel = ({ x, y, textAnchor, value }: { x?: number; y?: number; textAnchor?: string; value?: number }) => (
+    const sliceLabel = ({ x, y, textAnchor, value }: { x?: number; y?: number; textAnchor?: string; value?: number }) =>
+      value == null || thin(value) ? null : (
       <text x={x} y={y} textAnchor={textAnchor as "start" | "middle" | "end"} dominantBaseline="central" className="mq-slice fill-foreground">
         {fmt(value)}
       </text>
@@ -490,7 +509,11 @@ function MQChart({ spec, fontPx }: { spec: ChartSpec; fontPx: number }) {
             innerRadius={donut ? "52%" : 0}
             outerRadius="74%"
             label={sliceLabel}
-            labelLine={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+            labelLine={(p: { points?: { x: number; y: number }[]; value?: number }) =>
+              p.value == null || thin(p.value) || !p.points ? <g /> : (
+                <polyline points={p.points.map((q) => `${q.x},${q.y}`).join(" ")} fill="none" stroke="var(--muted-foreground)" strokeWidth={1} />
+              )
+            }
             strokeWidth={5}
             stroke="var(--card)"
             isAnimationActive={animate}

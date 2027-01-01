@@ -25,7 +25,7 @@ from pptx.util import Emu, Inches, Pt
 sys.path.insert(0, str(Path(__file__).parent))
 import editorial  # noqa: E402
 import motif  # noqa: E402
-from brandlib import load_tokens, logo_dir, mix, width  # noqa: E402
+from brandlib import contrast, load_tokens, logo_dir, mix, width  # noqa: E402
 from deck_html import CARD_COLOURS, blocks, stat_pt  # noqa: E402
 from htmlkit import ChartRenderer, normalize_chart  # noqa: E402
 
@@ -349,7 +349,8 @@ def s_chart(deck, d, idx):
             kind = XL_CHART_TYPE.RADAR_FILLED
         gf = s.shapes.add_chart(kind, Inches(MX), Inches(y0 + 0.1), Inches(cw), Inches(ch_h), cd)
         hi = spec.get("highlight")
-        style_chart(gf.chart, th, kind, len(spec["series"]), len(spec["categories"]) - 1 if hi == "last" else hi, dark)
+        style_chart(gf.chart, th, kind, len(spec["series"]), len(spec["categories"]) - 1 if hi == "last" else hi, dark,
+                    spec.get("unit", ""))
     else:  # shadcn chart, same renderer as the HTML/PDF outputs
         png = deck.charts.png(d, round(cw * 96), round(ch_h * 96), dark=dark, where=where)
         s.shapes.add_picture(str(png), Inches(MX), Inches(y0 + 0.1), Inches(cw), Inches(ch_h))
@@ -364,7 +365,7 @@ def s_chart(deck, d, idx):
         text(s, MX, SH - 0.9, CW, 0.25, "来源：" + d["source"], "caption", th["muted"])
 
 
-def style_chart(chart, th, kind, n_series, highlight, dark=False):
+def style_chart(chart, th, kind, n_series, highlight, dark=False, unit=""):
     """Brand colours on a native chart; `highlight` is the index of the emphasised bar or None."""
     pal = C["chart-dark" if dark else "chart"]
     muted = CHART_MUTED["dark" if dark else "light"]
@@ -380,11 +381,20 @@ def style_chart(chart, th, kind, n_series, highlight, dark=False):
         chart.legend.font.size = Pt(TY["caption"]["size"])
     plot = chart.plots[0]
     if pie:  # one colour per slice, no axes
-        for i, pt in enumerate(plot.series[0].points):
-            pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(pal[i % len(pal)])
-        plot.has_data_labels = True  # each slice's value on the chart, as the shadcn donut draws it
+        # each slice's value on the chart, as the shadcn donut draws it. PowerPoint puts a doughnut's labels on the
+        # slices, so each takes ink or white, whichever reads on its colour
+        plot.has_data_labels = True
         plot.data_labels.show_value = True
-        plot.data_labels.font.size = Pt(TY["caption"]["size"])
+        if unit:
+            plot.data_labels.number_format = f'General"{unit}"'
+            plot.data_labels.number_format_is_linked = False
+        for i, pt in enumerate(plot.series[0].points):
+            col = pal[i % len(pal)]
+            pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(col)
+            ink = C["dark"]["bg"]
+            font = pt.data_label.font
+            font.size = Pt(TY["caption"]["size"])
+            font.color.rgb = rgb(ink if contrast(ink, col) >= contrast("#FFFFFF", col) else "#FFFFFF")
         return
     if kind in (XL_CHART_TYPE.COLUMN_CLUSTERED, XL_CHART_TYPE.BAR_CLUSTERED, XL_CHART_TYPE.COLUMN_STACKED):
         plot.gap_width = 60
