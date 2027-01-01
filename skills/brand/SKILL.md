@@ -102,7 +102,7 @@ Charts are always shadcn/ui charts from `charts/dist`, drawn like the official b
  "card": {"title": "Q2 营收比 Q1 多一半", "description": "单位：万元"}, "source": "2026 年财务报表"}
 ```
 
-The `chart` field takes `bar`, `hbar`, `stacked`, `line`, `area`, `pie` or `radar`. `card` gives the card's title and description, and `source` goes in its footer. In a report the card becomes the figure frame, and a chart without `card.title`, or with one longer than a line, stops the build. The other fields are in the deck README. Add `"native": true` on a slide only when the user needs to edit the data in PowerPoint; it then loses the shadcn look.
+The `chart` field takes `bar`, `hbar`, `stacked`, `line`, `area`, `pie` or `radar`. `card` gives the card's title and description, and `source` goes in its footer. In a report the card becomes the figure frame, and a chart without `card.title`, or with one longer than a line, stops the build. Give values as plain numbers; the chart writes 37.8万 and 2.1亿 on its axis and labels itself. A `chart` slide takes `"dark": true` to sit on ink. The other fields are in the deck README. Add `"native": true` on a slide only when the user needs to edit the data in PowerPoint; it then loses the shadcn look.
 
 ## Colour variants
 

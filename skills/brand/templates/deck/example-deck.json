@@ -81,13 +81,14 @@
     },
     {
       "type": "chart",
-      "title": "这份演示稿的 14 页里有 7 页是白底页",
+      "title": "这份演示稿的 14 页里有 6 页是白底页",
       "chart": "pie",
+      "dark": true,
       "categories": ["白底页", "墨黑页", "米白页"],
-      "series": [{"name": "页数", "values": [7, 4, 3]}],
+      "series": [{"name": "页数", "values": [6, 5, 3]}],
       "center": {"value": "14", "label": "页"},
       "card": {"title": "按页面底色统计页数", "description": "共 14 页"},
-      "takeaway": {"value": "4 页", "label": "墨黑页", "text": "放封面、重点数字、编辑型数据图和结尾。米白页只用来分章节。"}
+      "takeaway": {"value": "5 页", "label": "墨黑页", "text": "放封面、重点数字、编辑型数据图、这页图表和结尾。米白页只用来分章节。"}
     },
     {
       "type": "bullets",

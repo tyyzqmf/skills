@@ -102,7 +102,7 @@ SLIDE_FIELDS = {
     "section": ({"title"}, {"number", "subtitle"}),
     "bullets": ({"title", "bullets"}, {"kicker", "note", "dark"}),
     "cards": ({"title", "cards"}, {"kicker"}),
-    "chart": ({"title", "chart", "categories", "series"}, CHART | {"kicker", "takeaway", "source"}),
+    "chart": ({"title", "chart", "categories", "series"}, CHART | {"kicker", "takeaway", "source", "dark"}),
     "table": ({"title", "columns", "rows"}, {"kicker", "numeric", "source"}),
     "stat": ({"value", "label"}, {"kicker", "text", "dark"}),
     "quote": ({"quote"}, {"by"}),

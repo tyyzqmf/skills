@@ -42,7 +42,8 @@ CW = SW - 2 * MX  # content width
 
 LIGHT = {**C["light"], "primary": C["brand"]["primary"], "logo": LOGO_PNG / "logo@1200.png"}
 DARK = {**C["dark"], "logo": LOGO_PNG / "logo-on-dark@1200.png"}
-CHART_MUTED = mix(C["light"]["fg"], C["light"]["bg"], 0.8)  # as --mq-chart-muted in tokens.css
+CHART_MUTED = {"light": mix(C["light"]["fg"], C["light"]["bg"], 0.8),  # as --mq-chart-muted in tokens.css
+               "dark": mix(C["dark"]["fg"], C["dark"]["bg"], 0.72)}
 
 
 def strip_marks(s: str) -> str:
@@ -326,7 +327,8 @@ NATIVE = {"bar": XL_CHART_TYPE.COLUMN_CLUSTERED, "hbar": XL_CHART_TYPE.BAR_CLUST
 def s_chart(deck, d, idx):
     where = f"slide {idx}"
     spec = normalize_chart(d, where)  # one check for both the native chart and the shadcn picture
-    th = LIGHT
+    dark = bool(d.get("dark"))
+    th = DARK if dark else LIGHT
     s = deck.new(th); deck.chrome(s, th, idx)
     y0 = deck.heading(s, th, d)
     side = d.get("takeaway")
@@ -347,9 +349,9 @@ def s_chart(deck, d, idx):
             kind = XL_CHART_TYPE.RADAR_FILLED
         gf = s.shapes.add_chart(kind, Inches(MX), Inches(y0 + 0.1), Inches(cw), Inches(ch_h), cd)
         hi = spec.get("highlight")
-        style_chart(gf.chart, th, kind, len(spec["series"]), len(spec["categories"]) - 1 if hi == "last" else hi)
+        style_chart(gf.chart, th, kind, len(spec["series"]), len(spec["categories"]) - 1 if hi == "last" else hi, dark)
     else:  # shadcn chart, same renderer as the HTML/PDF outputs
-        png = deck.charts.png(d, round(cw * 96), round(ch_h * 96), dark=False, where=where)
+        png = deck.charts.png(d, round(cw * 96), round(ch_h * 96), dark=dark, where=where)
         s.shapes.add_picture(str(png), Inches(MX), Inches(y0 + 0.1), Inches(cw), Inches(ch_h))
     if side:
         x = MX + cw + 0.5
@@ -362,8 +364,10 @@ def s_chart(deck, d, idx):
         text(s, MX, SH - 0.9, CW, 0.25, "来源：" + d["source"], "caption", th["muted"])
 
 
-def style_chart(chart, th, kind, n_series, highlight):
+def style_chart(chart, th, kind, n_series, highlight, dark=False):
     """Brand colours on a native chart; `highlight` is the index of the emphasised bar or None."""
+    pal = C["chart-dark" if dark else "chart"]
+    muted = CHART_MUTED["dark" if dark else "light"]
     chart.has_title = False
     chart.font.size = Pt(TY["caption"]["size"])
     chart.font.color.rgb = rgb(th["muted"])
@@ -377,14 +381,17 @@ def style_chart(chart, th, kind, n_series, highlight):
     plot = chart.plots[0]
     if pie:  # one colour per slice, no axes
         for i, pt in enumerate(plot.series[0].points):
-            pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(C["chart"][i % len(C["chart"])])
+            pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(pal[i % len(pal)])
+        plot.has_data_labels = True  # each slice's value on the chart, as the shadcn donut draws it
+        plot.data_labels.show_value = True
+        plot.data_labels.font.size = Pt(TY["caption"]["size"])
         return
     if kind in (XL_CHART_TYPE.COLUMN_CLUSTERED, XL_CHART_TYPE.BAR_CLUSTERED, XL_CHART_TYPE.COLUMN_STACKED):
         plot.gap_width = 60
         plot.overlap = 100 if kind == XL_CHART_TYPE.COLUMN_STACKED else -10
     single = n_series == 1 and highlight is not None
     for i, ser in enumerate(plot.series):
-        col = C["chart"][i % len(C["chart"])]
+        col = pal[i % len(pal)]
         if kind in (XL_CHART_TYPE.LINE_MARKERS, XL_CHART_TYPE.RADAR):
             ser.format.line.color.rgb = rgb(col); ser.format.line.width = Pt(2.5)
             if kind == XL_CHART_TYPE.LINE_MARKERS:
@@ -393,7 +400,7 @@ def style_chart(chart, th, kind, n_series, highlight):
                 ser.marker.format.line.color.rgb = rgb(col)
         else:
             ser.format.fill.solid()
-            ser.format.fill.fore_color.rgb = rgb(CHART_MUTED if single else col)
+            ser.format.fill.fore_color.rgb = rgb(muted if single else col)
             if single:
                 pt = ser.points[highlight]
                 pt.format.fill.solid(); pt.format.fill.fore_color.rgb = rgb(th["primary"])

@@ -22,7 +22,7 @@ Spec 结构：
 | `section` | 米白 + 阶梯方块（右下角） | `number` `title` `subtitle` |
 | `bullets` | 白（`dark: true` 为墨黑） | `title` `kicker` `bullets[]`（字符串，或 `{title, text}`）`note: {kicker, text}` |
 | `cards` | 白 | `title` `kicker` `cards[]: {label, title, text}`（2–4 张） |
-| `chart` | 白 | 见下方图表字段，另有 `takeaway: {value, label, text}` |
+| `chart` | 白（`dark: true` 为墨黑） | 见下方图表字段，另有 `takeaway: {value, label, text}`；墨黑页的图表按墨黑底色序取色 |
 | `table` | 白 | `columns[]` `rows[][]` `numeric[]`（右对齐的列序号）`source` |
 | `stat` | 墨黑（`dark: false` 为白） | `value` `label` `kicker` `text` |
 | `editorial` | 米白（`dark: true` 为墨黑），铺满整页 | 编辑型数据图：`kind` `value` `label`，以及 `items` `share` `name` `rest` `caption` `colour` `source`，见下方 |
@@ -53,11 +53,11 @@ Spec 结构：
 | `categories` | X 轴标签，饼图为各扇区名称 |
 | `series` | `[{"name": "...", "values": [...]}]`，多系列按品牌图表色序取色 |
 | `highlight` | 单系列柱状图：`"last"` 高亮最后一根，或填序号（从 0 开始）；其余变浅 |
-| `labels` · `unit` · `yAxis` | 显示数值标签 · 数值单位（如 `"%"`）· 显示纵轴 |
+| `labels` · `unit` · `yAxis` | 显示数值标签 · 数值单位（如 `"%"`）· 显示纵轴。纵轴按 1、2、2.5、5 乘 10 的整次方取整，最多 4 格；一万以上的数在纵轴和数值标签上写成万、亿，最多 3 位数字（`378000` 写成 37.8万），悬停提示里仍是原数 |
 | `threshold` | 阈值线 `{"value": 4.5, "label": "正文 4.5:1"}`：柱状、折线、面积图上画一条虚线；单系列柱状图没设 `highlight` 时，没过线的柱子变浅 |
 | `note` | 在一个数值上写一句标注 `{"at": 4, "text": "400 是第一个过线的"}`，`at` 是序号或 `"last"`，标在第一个系列上；单系列柱状图会同时高亮这根柱子。和 `highlight` 一起用时要指向同一个值 |
 | `conclusion` | 报告里图表框架底部的结论带，一句话；演示稿里不显示（页面标题已经是结论） |
-| `center` | 环形图中心文字 `{"value": "370", "label": "万元 / 年"}` |
+| `center` | 环形图中心文字 `{"value": "370", "label": "万元 / 年"}`。环形图的每一块都用引线在图上写出数值，不用另设 `labels` |
 | `donut` | 饼图默认是环形；`false` 改成实心饼图 |
 | `card` | 图表卡片的标题和说明 `{"title": "...", "description": "..."}`，显示在卡片顶部 |
 | `source` | 数据来源，显示在卡片底部 |
